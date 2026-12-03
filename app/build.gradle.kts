@@ -319,7 +319,7 @@ composeCompiler {
 
 dependencies {
     // Google account authorization is intentionally excluded from the FOSS flavor.
-    githubImplementation(libs.google.play.services.auth)
+    add("githubImplementation", libs.google.play.services.auth)
 
     // --- Core Android ---
     implementation(libs.androidx.core.ktx)
