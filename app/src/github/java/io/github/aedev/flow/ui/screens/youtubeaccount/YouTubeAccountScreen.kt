@@ -69,6 +69,7 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
     fun handleAuthorizationResult(result: AuthorizationResult) {
         val token = result.accessToken
         if (token.isNullOrBlank()) {
+            loading = false
             error = "Google did not return a YouTube access token. Please try again."
         } else {
             loadAccountData(token)
@@ -77,11 +78,12 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
 
     val authorizationLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+            loading = false
             if (result.resultCode == Activity.RESULT_OK) {
                 try {
-                    val data: Intent = result.data ?: error("Authorization returned no result")
+                    val data: Intent = result.data ?: throw IllegalStateException("Authorization returned no result")
                     val authResult = authorization?.authorizationResultFromIntent(data)
-                        ?: error("Google authorization is unavailable")
+                        ?: throw IllegalStateException("Google authorization is unavailable")
                     handleAuthorizationResult(authResult)
                 } catch (failure: Exception) {
                     error = failure.message ?: "Google authorization failed"
