@@ -111,8 +111,8 @@ android {
             dimension = "version"
             buildConfigField("Boolean", "UPDATER_ENABLED", "false")
             // The FOSS flavor does not ship Google account sign-in credentials.
-            buildConfigField("String", "YOUTUBE_TV_CLIENT_ID", "\""\"")
-            buildConfigField("String", "YOUTUBE_TV_CLIENT_SECRET", "\""\"")
+            buildConfigField("String", "YOUTUBE_TV_CLIENT_ID", "\"\"")
+            buildConfigField("String", "YOUTUBE_TV_CLIENT_SECRET", "\"\"")
         }
     }
 
