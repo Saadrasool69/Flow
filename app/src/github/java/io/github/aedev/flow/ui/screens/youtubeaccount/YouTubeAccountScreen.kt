@@ -38,6 +38,7 @@ import io.github.aedev.flow.data.youtubeaccount.YouTubeAccountDataSource
 import io.github.aedev.flow.data.youtubeaccount.YouTubeAccountSubscription
 import io.github.aedev.flow.data.youtubeaccount.YouTubeDeviceAuthorization
 import io.github.aedev.flow.data.youtubeaccount.YouTubeGoogleIdentity
+import io.github.aedev.flow.innertube.YouTube
 import io.github.aedev.flow.ui.components.layout.topbar.FlowTopBar
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -58,6 +59,8 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
 
     fun clearAccountData() {
+        YouTube.oauthAccessToken = null
+        YouTube.useLoginForBrowse = false
         identity = null
         channel = null
         subscriptions = emptyList()
@@ -67,6 +70,10 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
 
     fun loadAccountData(token: String) {
         accessToken = token
+        // Use the OAuth bearer on login-enabled InnerTube requests, as NewTube/SmartTube do.
+        // Keep it separate from browser cookies and Flow's existing cookie-auth path.
+        YouTube.oauthAccessToken = token
+        YouTube.useLoginForBrowse = true
         scope.launch {
             loading = true
             error = null
