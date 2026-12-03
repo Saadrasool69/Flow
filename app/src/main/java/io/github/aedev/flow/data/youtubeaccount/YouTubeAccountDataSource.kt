@@ -37,7 +37,11 @@ class YouTubeAccountDataSource(
                 getJson(
                     "channels",
                     accessToken,
-                    mapOf("part" to "snippet,contentDetails,statistics", "mine" to "true", "maxResults" to "1"),
+                    mapOf(
+                        "part" to "snippet,contentDetails,statistics",
+                        "mine" to "true",
+                        "maxResults" to "1",
+                    ),
                 ).optJSONArray("items")?.optJSONObject(0)
                     ?: throw IOException("No YouTube channel is associated with this Google account")
 
@@ -45,7 +49,9 @@ class YouTubeAccountDataSource(
             val thumbnails = snippet.optJSONObject("thumbnails") ?: JSONObject()
             val thumbnail =
                 listOf("high", "medium", "default")
-                    .firstNotNullOfOrNull { thumbnails.optJSONObject(it)?.optString("url")?.takeIf(String::isNotBlank) }
+                    .firstNotNullOfOrNull {
+                        thumbnails.optJSONObject(it)?.optString("url")?.takeIf(String::isNotBlank)
+                    }
             val related = item.optJSONObject("contentDetails")?.optJSONObject("relatedPlaylists")
 
             YouTubeAccountChannel(
@@ -54,7 +60,8 @@ class YouTubeAccountDataSource(
                 description = snippet.optString("description"),
                 customUrl = snippet.optString("customUrl").takeIf(String::isNotBlank),
                 thumbnailUrl = thumbnail,
-                subscriberCount = item.optJSONObject("statistics")?.optString("subscriberCount")?.toLongOrNull(),
+                subscriberCount =
+                    item.optJSONObject("statistics")?.optString("subscriberCount")?.toLongOrNull(),
                 videoCount = item.optJSONObject("statistics")?.optString("videoCount")?.toLongOrNull(),
                 uploadsPlaylistId = related?.optString("uploads")?.takeIf(String::isNotBlank),
                 likesPlaylistId = related?.optString("likes")?.takeIf(String::isNotBlank),
@@ -102,7 +109,12 @@ class YouTubeAccountDataSource(
         pageToken: String? = null,
     ): YouTubeAccountPage<YouTubeAccountPlaylist> =
         withContext(Dispatchers.IO) {
-            val params = mutableMapOf("part" to "snippet,contentDetails,status", "mine" to "true", "maxResults" to "50")
+            val params =
+                mutableMapOf(
+                    "part" to "snippet,contentDetails,status",
+                    "mine" to "true",
+                    "maxResults" to "50",
+                )
             pageToken?.let { params["pageToken"] = it }
             val json = getJson("playlists", accessToken, params)
             val items = json.optJSONArray("items")
@@ -234,7 +246,12 @@ class YouTubeAccountDataSource(
     suspend fun rateVideo(accessToken: String, videoId: String, rating: VideoRating) =
         withContext(Dispatchers.IO) {
             require(videoId.isNotBlank()) { "Video ID is required" }
-            postJson("videos/rate", accessToken, mapOf("id" to videoId, "rating" to rating.apiValue), JSONObject())
+            postJson(
+                "videos/rate",
+                accessToken,
+                mapOf("id" to videoId, "rating" to rating.apiValue),
+                JSONObject(),
+            )
         }
 
     /** Subscribe to a channel. Returns the created subscription resource ID. */
@@ -290,8 +307,11 @@ class YouTubeAccountDataSource(
         body: JSONObject,
     ): JSONObject = executeJson("POST", endpoint, accessToken, parameters, body)
 
-    private fun deleteJson(endpoint: String, accessToken: String, parameters: Map<String, String>): JSONObject =
-        executeJson("DELETE", endpoint, accessToken, parameters, null)
+    private fun deleteJson(
+        endpoint: String,
+        accessToken: String,
+        parameters: Map<String, String>,
+    ): JSONObject = executeJson("DELETE", endpoint, accessToken, parameters, null)
 
     private fun executeJson(
         method: String,
