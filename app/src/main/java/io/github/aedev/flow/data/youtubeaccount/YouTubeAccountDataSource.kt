@@ -13,6 +13,17 @@ import java.util.concurrent.TimeUnit
 class YouTubeAccountDataSource(
     private val httpClient: OkHttpClient = defaultClient,
 ) {
+    suspend fun getGoogleIdentity(accessToken: String): YouTubeGoogleIdentity =
+        withContext(Dispatchers.IO) {
+            val json = getJson("https://www.googleapis.com/oauth2/v3/userinfo", accessToken, emptyMap())
+            YouTubeGoogleIdentity(
+                subject = json.optString("sub"),
+                name = json.optString("name"),
+                email = json.optString("email"),
+                pictureUrl = json.optString("picture").takeIf(String::isNotBlank),
+            )
+        }
+
     suspend fun getMyChannel(accessToken: String): YouTubeAccountChannel =
         withContext(Dispatchers.IO) {
             val item =
@@ -119,7 +130,7 @@ class YouTubeAccountDataSource(
             }
         val request =
             Request.Builder()
-                .url("$API_BASE/$endpoint?$query")
+                .url(if (endpoint.startsWith("https://")) "$endpoint?$query" else "$API_BASE/$endpoint?$query")
                 .header("Authorization", "Bearer $accessToken")
                 .header("Accept", "application/json")
                 .get()
@@ -150,6 +161,13 @@ class YouTubeAccountDataSource(
                 .build()
     }
 }
+
+data class YouTubeGoogleIdentity(
+    val subject: String,
+    val name: String,
+    val email: String,
+    val pictureUrl: String?,
+)
 
 data class YouTubeAccountChannel(
     val channelId: String,
