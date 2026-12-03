@@ -344,13 +344,11 @@ class FlowApplication :
 
     override fun onLowMemory() {
         super.onLowMemory()
-        FlowCrashHandler.recordPhase("memory", "FlowApplication.onLowMemory")
         releaseVolatileMemory()
     }
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        FlowCrashHandler.recordPhase("memory", "FlowApplication.onTrimMemory level=$level")
         if (AppMemoryTrim.releasesRefetchableCaches(level)) {
             releaseRefetchableCaches()
         }
