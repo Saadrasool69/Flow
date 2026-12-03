@@ -24,6 +24,7 @@ import io.github.aedev.flow.data.profile.ProfileWorkReconciler
 import io.github.aedev.flow.data.recommendation.FlowNeuroEngine
 import io.github.aedev.flow.data.repository.YouTubePlaylistRepository
 import io.github.aedev.flow.data.repository.YouTubeRepository
+import io.github.aedev.flow.data.youtubeaccount.YouTubeDeviceAuthorization
 import io.github.aedev.flow.data.video.downloader.collection.PlaylistDownloadFollower
 import io.github.aedev.flow.discord.DiscordPresenceRuntime
 import io.github.aedev.flow.innertube.InnerTubeBodyGate
@@ -57,6 +58,8 @@ import io.github.aedev.flow.utils.potoken.VisitorIdentityStore
 import io.github.aedev.flow.utils.potoken.WebPoTokenSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
@@ -180,6 +183,30 @@ class FlowApplication :
         registerActivityLifecycleCallbacks(ActivityCreationBreadcrumbs())
         heapSampler.install()
         YouTube.limitResponsesInFlight(InnerTubeBodyGate.permitsFor(deviceTier.isSmallHeap))
+
+        // Restore the NewTube-style Google account session before the first signed-in feed request.
+        // Refresh the short-lived bearer periodically; the refresh token remains encrypted at rest.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            val deviceAuthorization = YouTubeDeviceAuthorization(this@FlowApplication)
+            if (!deviceAuthorization.isConfigured()) return@launch
+            try {
+                val initialToken = deviceAuthorization.refreshAccessToken() ?: return@launch
+                YouTube.oauthAccessToken = initialToken.accessToken
+                YouTube.useLoginForBrowse = true
+                while (true) {
+                    delay(45L * 60L * 1000L)
+                    val refreshed = deviceAuthorization.refreshAccessToken() ?: break
+                    YouTube.oauthAccessToken = refreshed.accessToken
+                    YouTube.useLoginForBrowse = true
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                YouTube.oauthAccessToken = null
+                YouTube.useLoginForBrowse = false
+                Log.w(TAG, "YouTube account session refresh failed: ${failure.message}")
+            }
+        }
 
         try {
             io.github.aedev.flow.utils.cipher.CipherDeobfuscator
