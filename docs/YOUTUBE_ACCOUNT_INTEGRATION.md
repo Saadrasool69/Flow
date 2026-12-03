@@ -1,27 +1,38 @@
 # Google / YouTube account integration
 
-This branch adds the first account-data integration layer without changing Flow's InnerTube playback engine.
+The GitHub build now includes a Google account screen reachable from the profile avatar menu: **YouTube account**.
 
-## Design
+## Included behavior
 
-- Anonymous browsing and playback continue to use the existing InnerTube implementation.
-- Google authorization is isolated in `data/youtubeaccount/YouTubeGoogleAuthorization.kt`.
-- Private account data is read through YouTube Data API v3 using the narrow `youtube.readonly` OAuth scope.
-- `YouTubeAccountDataSource` provides the signed-in channel profile, subscriptions, and owned playlists. List methods return the API's next-page token so callers can paginate.
-- The access token is passed to the data source by the caller and is not persisted, logged, or added to InnerTube cookies.
+- Google account authorization through Google Play services Identity AuthorizationClient.
+- Requests the YouTube read-only scope plus OpenID, email and profile scopes.
+- Displays Google account name/email when the optional user-info scopes are granted.
+- Reads the signed-in YouTube channel, subscriber/video counts, subscriptions and owned playlists from YouTube Data API v3.
+- Supports loading additional subscription and playlist pages.
+- Supports refreshing authorization and disconnecting (revoking this app's Google authorization).
+- Keeps access tokens in memory only. It does not persist tokens, log tokens, or copy them into InnerTube cookies.
+- Leaves anonymous browsing and the existing InnerTube playback engine unchanged.
+- Keeps Google Play services code out of the FOSS flavor. The FOSS screen explains that Google account linking is only in the GitHub build.
 
-## Host Activity authorization flow
+## Google Cloud configuration required before live sign-in
 
-The Activity should call `requestAuthorization()`. If the returned `AuthorizationResult.hasResolution()` is true, launch its `pendingIntent` using an Activity Result launcher for `IntentSenderRequest`. On a successful result, pass the returned Intent to `authorizationResultFromIntent()` and use its `accessToken` for API calls. If there is no resolution, the access token is already available. Handle cancellation, missing Play services, and authorization denial without disabling anonymous playback.
+1. Create/select a Google Cloud project.
+2. Enable **YouTube Data API v3**.
+3. Configure the OAuth consent screen. Add the Google accounts you will test with while the app is in Testing.
+4. Create an **Android OAuth client** for each build application ID and signing-certificate SHA-1 that you intend to test. Flow uses:
+   - GitHub debug: `io.github.aedev.flow.debug`
+   - GitHub nightly PR build: `io.github.aedev.flow.nightly.pr`
+   - GitHub nightly build: `io.github.aedev.flow.nightly`
+   - GitHub release: `io.github.aedev.flow`
+5. Run `./gradlew :app:signingReport` and copy the SHA-1 for the exact variant you install into its matching Android OAuth client. Debug/nightly debug keys and the release signing key have different fingerprints.
+6. Install the matching GitHub flavor build and test with an account added to the OAuth consent screen's test users.
 
-When disconnecting, call `revokeAccess()` and clear any in-memory account state and cached private account data.
+The app does not need a client secret embedded in the APK. Do not commit client secrets, access tokens or refresh tokens. The YouTube API key is not required for these authenticated `mine=true` requests.
 
-## Google Cloud setup required before live testing
+## API and policy notes
 
-1. Create/select a Google Cloud project and enable **YouTube Data API v3**.
-2. Configure the OAuth consent screen and add test users while the app is in testing.
-3. Create an **Android OAuth client** with package name `io.github.aedev.flow` and the SHA-1 signing-certificate fingerprint for the exact build you install. The debug build uses a different signing key from release.
-4. Add the Google Play services auth dependency to the GitHub flavor. The FOSS flavor intentionally does not depend on Play services.
-5. Verify the OAuth consent screen and YouTube API quota in Google Cloud before public distribution. YouTube API verification and policy requirements may apply.
-
-No Google password, client secret, or API token should be committed to the repository. This integration only requests read-only YouTube access; it does not upload, modify, or delete account data.
+- `youtube.readonly` is the only YouTube Data API scope requested; no write scope is requested.
+- Google identity fields are optional and the YouTube channel request continues even if the user-info request fails.
+- Google access tokens are short-lived. The screen asks AuthorizationClient for a token when the user connects or refreshes; the Google client can return a cached valid token or request consent when needed.
+- Google Play services are required for this authorization flow. Devices without compatible Play services cannot use Google account linking, but anonymous Flow playback remains available.
+- Google OAuth consent-screen verification and YouTube API quota/policy requirements may apply before public distribution.
