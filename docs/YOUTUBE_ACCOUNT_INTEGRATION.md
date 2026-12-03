@@ -51,3 +51,16 @@ The app does not need a client secret embedded in the APK. Do not commit client 
 - Google access tokens are short-lived. The screen asks AuthorizationClient for a token when the user connects or refreshes; the Google client can return a cached valid token or request consent when needed.
 - Google Play services are required for this authorization flow. Devices without compatible Play services cannot use Google account linking, but anonymous Flow playback remains available.
 - Google OAuth consent-screen verification and YouTube API quota/policy requirements may apply before public distribution.
+
+## Build and verification
+
+From the repository root, use the same checks configured by the Android CI workflow:
+
+```bash
+./gradlew spotlessCheck
+./gradlew :app:testGithubDebugUnitTest :app:testFossDebugUnitTest :app:compileGithubDebugAndroidTestKotlin
+./gradlew :app:lintGithubNightly
+./gradlew :app:assembleGithubNightly :app:assembleFossRelease -Pflow.prBuild=true
+```
+
+The GitHub account feature must be verified in both GitHub and FOSS variants: Google Identity classes belong only to the GitHub source set, while the FOSS source set must continue compiling without Google Play services. A successful compile does not validate OAuth configuration; live sign-in, channel lookup, pagination and write operations still require a configured Google Cloud project and a test account.
