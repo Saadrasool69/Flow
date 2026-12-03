@@ -260,6 +260,8 @@ jobs:
           NIGHTLY_KEY_PASSWORD: ${{ secrets.NIGHTLY_KEY_PASSWORD }}
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           LASTFM_API_SECRET: ${{ secrets.LASTFM_API_SECRET }}
+          YOUTUBE_TV_CLIENT_ID: ${{ secrets.YOUTUBE_TV_CLIENT_ID }}
+          YOUTUBE_TV_CLIENT_SECRET: ${{ secrets.YOUTUBE_TV_CLIENT_SECRET }}
 
       # PR release variants are intentionally unsigned when maintainers' release keys are unavailable.
       # Build separate debug-signed APKs so contributors can install and test the PR on a device.
@@ -268,6 +270,9 @@ jobs:
         run: >
           ./gradlew :app:assembleGithubDebug :app:assembleFossDebug
           --build-cache --stacktrace
+        env:
+          YOUTUBE_TV_CLIENT_ID: ${{ secrets.YOUTUBE_TV_CLIENT_ID }}
+          YOUTUBE_TV_CLIENT_SECRET: ${{ secrets.YOUTUBE_TV_CLIENT_SECRET }}
 
       - name: Upload installable FOSS debug APK
         if: ${{ github.event_name == 'pull_request' }}
@@ -300,6 +305,8 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           LASTFM_API_SECRET: ${{ secrets.LASTFM_API_SECRET }}
+          YOUTUBE_TV_CLIENT_ID: ${{ secrets.YOUTUBE_TV_CLIENT_ID }}
+          YOUTUBE_TV_CLIENT_SECRET: ${{ secrets.YOUTUBE_TV_CLIENT_SECRET }}
 
       # Guards the IzzyOnDroid/F-Droid update path: a wrong or missing key here
       # is unrecoverable for installed users, so fail the build rather than
