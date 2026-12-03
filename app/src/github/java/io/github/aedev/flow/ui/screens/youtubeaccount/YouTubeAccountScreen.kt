@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.google.android.gms.auth.api.identity.AuthorizationResult
+import com.google.android.gms.common.api.ApiException
 import io.github.aedev.flow.data.local.ChannelSubscription
 import io.github.aedev.flow.data.local.SubscriptionRepository
 import io.github.aedev.flow.data.subscriptions.refreshSubscriptionsAtStartup
@@ -149,19 +150,32 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
     val authorizationLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
             loading = false
-            if (result.resultCode == Activity.RESULT_OK) {
+            val data: Intent? = result.data
+            if (data == null) {
+                error =
+                    if (result.resultCode == Activity.RESULT_CANCELED) {
+                        "Google authorization was cancelled or returned no response. Please try again."
+                    } else {
+                        "Google authorization returned no response (result " + result.resultCode + "). Please try again."
+                    }
+            } else {
                 try {
-                    val data: Intent =
-                        result.data ?: throw IllegalStateException("Authorization returned no result")
+                    // Parse the returned Intent even when RESULT_OK is absent; Google may
+                    // include the actual OAuth failure here instead of a user cancellation.
                     val authResult =
                         authorization?.authorizationResultFromIntent(data)
                             ?: throw IllegalStateException("Google authorization is unavailable")
                     handleAuthorizationResult(authResult)
+                } catch (failure: ApiException) {
+                    val detail = failure.statusMessage?.takeIf { it.isNotBlank() }
+                    error =
+                        buildString {
+                            append("Google authorization failed (code ${failure.statusCode})")
+                            if (detail != null) append(": $detail")
+                        }
                 } catch (failure: Exception) {
                     error = failure.message ?: "Google authorization failed"
                 }
-            } else {
-                error = "Google sign-in was cancelled"
             }
         }
 
