@@ -1,0 +1,183 @@
+package io.github.aedev.flow.data.youtubeaccount
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import io.github.aedev.flow.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import okhttp3.FormBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+import java.io.IOException
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/**
+ * Google TV / limited-input device authorization used by NewTube-style clients.
+ * OAuth credentials are injected at build time; refresh tokens are encrypted with Android Keystore.
+ */
+class YouTubeDeviceAuthorization(
+    context: Context,
+    private val http: OkHttpClient = OkHttpClient(),
+) {
+    private val preferences = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    data class DeviceCode(
+        val deviceCode: String,
+        val userCode: String,
+        val verificationUrl: String,
+        val expiresInSeconds: Long,
+        val intervalSeconds: Long,
+    )
+
+    data class Token(
+        val accessToken: String,
+        val refreshToken: String?,
+        val expiresInSeconds: Long,
+    )
+
+    fun isConfigured(): Boolean = BuildConfig.YOUTUBE_TV_CLIENT_ID.isNotBlank() && BuildConfig.YOUTUBE_TV_CLIENT_SECRET.isNotBlank()
+
+    suspend fun requestDeviceCode(): DeviceCode = withContext(Dispatchers.IO) {
+        check(isConfigured()) {
+            "NewTube-style sign-in needs both credentials from a Google OAuth client of type TVs and Limited Input devices."
+        }
+        val response = postForm(
+            DEVICE_CODE_URL,
+            mapOf("client_id" to BuildConfig.YOUTUBE_TV_CLIENT_ID, "scope" to YOUTUBE_SCOPE),
+        )
+        DeviceCode(
+            deviceCode = response.required("device_code"),
+            userCode = response.required("user_code"),
+            verificationUrl = response.required("verification_url"),
+            expiresInSeconds = response.optLong("expires_in", 1800L),
+            intervalSeconds = response.optLong("interval", 5L).coerceAtLeast(1L),
+        )
+    }
+
+    suspend fun awaitAuthorization(code: DeviceCode): Token = withContext(Dispatchers.IO) {
+        val deadline = System.currentTimeMillis() + code.expiresInSeconds * 1000L
+        var interval = code.intervalSeconds
+        while (System.currentTimeMillis() < deadline) {
+            delay(interval * 1000L)
+            val form = linkedMapOf(
+                "client_id" to BuildConfig.YOUTUBE_TV_CLIENT_ID,
+                "device_code" to code.deviceCode,
+                "grant_type" to DEVICE_GRANT,
+            )
+            if (BuildConfig.YOUTUBE_TV_CLIENT_SECRET.isNotBlank()) {
+                form["client_secret"] = BuildConfig.YOUTUBE_TV_CLIENT_SECRET
+            }
+            val response = postFormAllowOAuthErrors(TOKEN_URL, form)
+            when (val error = response.optString("error")) {
+                "authorization_pending" -> continue
+                "slow_down" -> { interval += 5L; continue }
+                "access_denied" -> throw IOException("Google sign-in was denied.")
+                "expired_token" -> throw IOException("The Google sign-in code expired. Please try again.")
+                "" -> {
+                    val access = response.optString("access_token")
+                    if (access.isBlank()) throw IOException("Google returned no access token.")
+                    val refresh = response.optString("refresh_token").takeIf(String::isNotBlank)
+                    if (refresh != null) saveRefreshToken(refresh)
+                    return@withContext Token(access, refresh, response.optLong("expires_in", 3600L))
+                }
+                else -> throw IOException(response.optString("error_description").ifBlank { "Google authorization failed: $error" })
+            }
+        }
+        throw IOException("The Google sign-in code expired. Please try again.")
+    }
+
+    suspend fun refreshAccessToken(): Token? = withContext(Dispatchers.IO) {
+        val refresh = loadRefreshToken() ?: return@withContext null
+        val form = linkedMapOf(
+            "client_id" to BuildConfig.YOUTUBE_TV_CLIENT_ID,
+            "refresh_token" to refresh,
+            "grant_type" to "refresh_token",
+        )
+        if (BuildConfig.YOUTUBE_TV_CLIENT_SECRET.isNotBlank()) form["client_secret"] = BuildConfig.YOUTUBE_TV_CLIENT_SECRET
+        val response = postForm(TOKEN_URL, form)
+        val access = response.optString("access_token")
+        if (access.isBlank()) throw IOException("Google could not refresh the YouTube session.")
+        Token(access, refresh, response.optLong("expires_in", 3600L))
+    }
+
+    suspend fun disconnect() = withContext(Dispatchers.IO) {
+        val refresh = loadRefreshToken()
+        if (!refresh.isNullOrBlank()) runCatching {
+            postForm("https://oauth2.googleapis.com/revoke", mapOf("token" to refresh))
+        }
+        preferences.edit().clear().apply()
+    }
+
+    private fun saveRefreshToken(token: String) {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val encrypted = cipher.doFinal(token.toByteArray(Charsets.UTF_8))
+        preferences.edit().putString(TOKEN_KEY, Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP)).apply()
+    }
+
+    private fun loadRefreshToken(): String? {
+        val encoded = preferences.getString(TOKEN_KEY, null) ?: return null
+        return runCatching {
+            val payload = Base64.decode(encoded, Base64.NO_WRAP)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, payload.copyOfRange(0, 12)))
+            String(cipher.doFinal(payload.copyOfRange(12, payload.size)), Charsets.UTF_8)
+        }.getOrNull()
+    }
+
+    private fun getOrCreateKey(): SecretKey {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build(),
+        )
+        return generator.generateKey()
+    }
+
+    private fun postForm(url: String, values: Map<String, String>): JSONObject {
+        val response = postFormAllowOAuthErrors(url, values)
+        if (response.has("error")) throw IOException(response.optString("error_description").ifBlank { response.optString("error") })
+        return response
+    }
+
+    private fun postFormAllowOAuthErrors(url: String, values: Map<String, String>): JSONObject {
+        val body = FormBody.Builder().apply { values.forEach { (key, value) -> add(key, value) } }.build()
+        val request = Request.Builder().url(url).post(body).header("Accept", "application/json").build()
+        http.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            val json = runCatching { JSONObject(text) }.getOrElse {
+                throw IOException("Google returned an invalid response (${response.code}).")
+            }
+            if (!response.isSuccessful && json.optString("error").isBlank()) {
+                throw IOException("Google authorization request failed (${response.code}).")
+            }
+            return json
+        }
+    }
+
+    private fun JSONObject.required(name: String): String =
+        optString(name).takeIf(String::isNotBlank) ?: throw IOException("Google response is missing $name.")
+
+    companion object {
+        private const val PREFS = "youtube_device_oauth"
+        private const val TOKEN_KEY = "encrypted_refresh_token"
+        private const val KEY_ALIAS = "flow_youtube_device_oauth_key"
+        private const val DEVICE_CODE_URL = "https://oauth2.googleapis.com/device/code"
+        private const val TOKEN_URL = "https://oauth2.googleapis.com/token"
+        private const val DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
+        const val YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube openid email profile"
+    }
+}
