@@ -11,7 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.ui.components.layout.topbar.FlowTopBar
 
-/** Google Play services sign-in is intentionally not included in the FOSS build. */
+/** Google account device-code sign-in is intentionally not included in the FOSS build. */
 @Composable
 fun YouTubeAccountScreen(onBackClick: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
