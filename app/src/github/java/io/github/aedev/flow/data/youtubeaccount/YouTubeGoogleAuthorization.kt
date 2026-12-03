@@ -20,7 +20,9 @@ import com.google.android.gms.tasks.Task
  * 2. if hasResolution(), launch result.pendingIntent
  * 3. pass the returned Intent to authorizationResultFromIntent()
  */
-class YouTubeGoogleAuthorization(activity: Activity) {
+class YouTubeGoogleAuthorization(
+    activity: Activity,
+) {
     private val client = Identity.getAuthorizationClient(activity)
 
     fun requestAuthorization(): Task<AuthorizationResult> {
@@ -34,13 +36,11 @@ class YouTubeGoogleAuthorization(activity: Activity) {
                         Scope("email"),
                         Scope("profile"),
                     ),
-                )
-                .build()
+                ).build()
         return client.authorize(request)
     }
 
-    fun authorizationResultFromIntent(data: Intent): AuthorizationResult =
-        client.getAuthorizationResultFromIntent(data)
+    fun authorizationResultFromIntent(data: Intent): AuthorizationResult = client.getAuthorizationResultFromIntent(data)
 
     /** Revoke this app's Google authorization when the user disconnects their account. */
     fun revokeAccess() =
