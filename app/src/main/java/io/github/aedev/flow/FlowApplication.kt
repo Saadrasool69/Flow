@@ -49,7 +49,6 @@ import io.github.aedev.flow.sync2.service.syncAtStart
 import io.github.aedev.flow.ui.screens.home.HomeFeedLanguageReset
 import io.github.aedev.flow.utils.ActivityCreationBreadcrumbs
 import io.github.aedev.flow.utils.AppLanguageManager
-import io.github.aedev.flow.utils.FlowCrashHandler
 import io.github.aedev.flow.utils.NetworkState
 import io.github.aedev.flow.utils.PerformanceDispatcher
 import io.github.aedev.flow.utils.cipher.PipePipeNsigDecoder
@@ -173,8 +172,11 @@ class FlowApplication :
 
         val playerPreferences = PlayerPreferences(this)
 
-        // Install crash handler for real-time monitoring
-        FlowCrashHandler.install(this)
+        // Custom persistent crash-report collection is disabled. Android retains its
+        // normal system crash reporting; Flow no longer stores private crash histories.
+        getSharedPreferences("flow_crash_prefs", Context.MODE_PRIVATE).edit().clear().apply()
+        filesDir.resolve("flow_crashes.log").delete()
+        filesDir.resolve("flow_crashes.log.old").delete()
         registerActivityLifecycleCallbacks(ActivityCreationBreadcrumbs())
         heapSampler.install()
         YouTube.limitResponsesInFlight(InnerTubeBodyGate.permitsFor(deviceTier.isSmallHeap))
