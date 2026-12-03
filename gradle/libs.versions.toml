@@ -52,10 +52,8 @@ robolectric = "4.16.1"
 # The SDK 34 image Robolectric 4.16.1 runs every @Config(sdk = [34]) test on; changes with the version above.
 robolectricAndroidAll = "14-robolectric-10818077-i7"
 androidxTestCore = "1.7.0"
-googlePlayServicesAuth = "22.0.0"
 
 [libraries]
-google-play-services-auth = { group = "com.google.android.gms", name = "play-services-auth", version.ref = "googlePlayServicesAuth" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "core-splashscreen" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
