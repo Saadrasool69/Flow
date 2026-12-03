@@ -43,11 +43,11 @@ class YouTubeDeviceAuthorization(
         val expiresInSeconds: Long,
     )
 
-    fun isConfigured(): Boolean = BuildConfig.YOUTUBE_TV_CLIENT_ID.isNotBlank()
+    fun isConfigured(): Boolean = BuildConfig.YOUTUBE_TV_CLIENT_ID.isNotBlank() && BuildConfig.YOUTUBE_TV_CLIENT_SECRET.isNotBlank()
 
     suspend fun requestDeviceCode(): DeviceCode = withContext(Dispatchers.IO) {
         check(isConfigured()) {
-            "NewTube-style sign-in needs a Google OAuth client of type TVs and Limited Input devices."
+            "NewTube-style sign-in needs both credentials from a Google OAuth client of type TVs and Limited Input devices."
         }
         val response = postForm(
             DEVICE_CODE_URL,
