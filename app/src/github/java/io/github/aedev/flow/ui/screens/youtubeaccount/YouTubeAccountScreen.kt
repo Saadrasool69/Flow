@@ -181,6 +181,26 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
     }
 
 
+    fun unsubscribeFromChannel(subscription: YouTubeAccountSubscription) {
+        if (subscription.subscriptionId.isBlank()) {
+            error = "YouTube did not return a subscription ID for this channel"
+            return
+        }
+        scope.launch {
+            loading = true
+            error = null
+            try {
+                api.unsubscribe(lastAccessToken, subscription.subscriptionId)
+                subscriptions = subscriptions.filterNot { it.subscriptionId == subscription.subscriptionId }
+            } catch (failure: Exception) {
+                error = failure.message ?: "Unable to unsubscribe from this channel"
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+
     fun loadMoreSubscriptions() {
         val token = subscriptionNextToken ?: return
         scope.launch {
@@ -304,9 +324,15 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                 item { Text("Subscriptions", style = MaterialTheme.typography.titleMedium) }
                 items(subscriptions, key = { it.channelId }) { subscription ->
                     Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp)) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(subscription.title, style = MaterialTheme.typography.titleSmall)
                             Text(subscription.channelId, style = MaterialTheme.typography.bodySmall)
+                            OutlinedButton(
+                                onClick = { unsubscribeFromChannel(subscription) },
+                                enabled = !loading && subscription.subscriptionId.isNotBlank(),
+                            ) {
+                                Text("Unsubscribe")
+                            }
                         }
                     }
                 }
