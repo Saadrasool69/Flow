@@ -34,6 +34,7 @@ import io.github.aedev.flow.data.youtubeaccount.YouTubeAccountChannel
 import io.github.aedev.flow.data.youtubeaccount.YouTubeAccountDataSource
 import io.github.aedev.flow.data.youtubeaccount.YouTubeAccountPlaylist
 import io.github.aedev.flow.data.youtubeaccount.YouTubeAccountSubscription
+import io.github.aedev.flow.data.youtubeaccount.YouTubeGoogleIdentity
 import io.github.aedev.flow.data.youtubeaccount.YouTubeGoogleAuthorization
 import io.github.aedev.flow.ui.components.layout.topbar.FlowTopBar
 import kotlinx.coroutines.launch
@@ -44,6 +45,7 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
     val scope = rememberCoroutineScope()
     val api = remember { YouTubeAccountDataSource() }
     val authorization = remember(activity) { activity?.let(::YouTubeGoogleAuthorization) }
+    var identity by remember { mutableStateOf<YouTubeGoogleIdentity?>(null) }
     var channel by remember { mutableStateOf<YouTubeAccountChannel?>(null) }
     var subscriptions by remember { mutableStateOf<List<YouTubeAccountSubscription>>(emptyList()) }
     var playlists by remember { mutableStateOf<List<YouTubeAccountPlaylist>>(emptyList()) }
@@ -55,6 +57,7 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
             loading = true
             error = null
             try {
+                identity = api.getGoogleIdentity(accessToken)
                 channel = api.getMyChannel(accessToken)
                 subscriptions = api.getMySubscriptions(accessToken).items
                 playlists = api.getMyPlaylists(accessToken).items
@@ -139,6 +142,7 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
         loading = true
         client.revokeAccess()
             .addOnSuccessListener {
+                identity = null
                 channel = null
                 subscriptions = emptyList()
                 playlists = emptyList()
@@ -196,6 +200,16 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                 error?.let {
                     Spacer(Modifier.height(8.dp))
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            identity?.let { google ->
+                item {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(google.name.ifBlank { "Google account" }, style = MaterialTheme.typography.titleMedium)
+                            Text(google.email, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
                 }
             }
             channel?.let { account ->
