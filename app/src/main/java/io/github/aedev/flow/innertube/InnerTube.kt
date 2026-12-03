@@ -240,14 +240,11 @@ class InnerTube {
                 }
                 cookie?.let { cookie ->
                     append("cookie", cookie)
-                    if (oauthAccessToken.isNullOrBlank() || "SAPISID" !in cookieMap) {
-                        if ("SAPISID" !in cookieMap) return@let
-                    } else {
-                        return@let
+                    if (oauthAccessToken.isNullOrBlank() && "SAPISID" in cookieMap) {
+                        val currentTime = System.currentTimeMillis() / 1000
+                        val sapisidHash = sha1("$currentTime ${cookieMap["SAPISID"]} $origin")
+                        append("Authorization", "SAPISIDHASH ${currentTime}_$sapisidHash")
                     }
-                    val currentTime = System.currentTimeMillis() / 1000
-                    val sapisidHash = sha1("$currentTime ${cookieMap["SAPISID"]} $origin")
-                    append("Authorization", "SAPISIDHASH ${currentTime}_$sapisidHash")
                 }
             }
         }
