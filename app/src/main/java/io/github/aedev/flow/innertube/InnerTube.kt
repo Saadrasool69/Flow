@@ -80,6 +80,7 @@ class InnerTube {
     var onVisitorDataChanged: ((String?) -> Unit)? = null
     var dataSyncId: String? = null
     /** OAuth bearer token for NewTube-style signed-in InnerTube requests; never stored as a cookie. */
+    @Volatile
     var oauthAccessToken: String? = null
     var cookie: String? = null
         set(value) {
