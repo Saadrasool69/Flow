@@ -31,6 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.google.android.gms.auth.api.identity.AuthorizationResult
+import io.github.aedev.flow.data.local.ChannelSubscription
+import io.github.aedev.flow.data.local.SubscriptionRepository
+import io.github.aedev.flow.data.subscriptions.refreshSubscriptionsAtStartup
 import io.github.aedev.flow.data.youtubeaccount.YouTubeAccountChannel
 import io.github.aedev.flow.data.youtubeaccount.YouTubeAccountDataSource
 import io.github.aedev.flow.data.youtubeaccount.YouTubeAccountPlaylist
@@ -38,9 +41,6 @@ import io.github.aedev.flow.data.youtubeaccount.YouTubeAccountSubscription
 import io.github.aedev.flow.data.youtubeaccount.YouTubeAccountVideo
 import io.github.aedev.flow.data.youtubeaccount.YouTubeGoogleAuthorization
 import io.github.aedev.flow.data.youtubeaccount.YouTubeGoogleIdentity
-import io.github.aedev.flow.data.local.ChannelSubscription
-import io.github.aedev.flow.data.local.SubscriptionRepository
-import io.github.aedev.flow.data.subscriptions.refreshSubscriptionsAtStartup
 import io.github.aedev.flow.ui.components.layout.topbar.FlowTopBar
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -206,7 +206,8 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
     LaunchedEffect(authorization) {
         val client = authorization ?: return@LaunchedEffect
         loading = true
-        client.requestAuthorization()
+        client
+            .requestAuthorization()
             .addOnSuccessListener { result ->
                 if (result.hasResolution()) {
                     // No grant is currently available. Leave the explicit sign-in button visible.
@@ -214,8 +215,7 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                 } else {
                     handleAuthorizationResult(result)
                 }
-            }
-            .addOnFailureListener { failure ->
+            }.addOnFailureListener { failure ->
                 loading = false
                 error = failure.message ?: "Unable to restore Google authorization"
             }
