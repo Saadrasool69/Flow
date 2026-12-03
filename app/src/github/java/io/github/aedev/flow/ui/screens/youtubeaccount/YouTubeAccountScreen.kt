@@ -114,7 +114,8 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
 
     fun connectGoogleAccount() {
         if (!deviceAuth.isConfigured()) {
-            error = "Google TV OAuth credentials are not configured in this build. Add YOUTUBE_TV_CLIENT_ID and YOUTUBE_TV_CLIENT_SECRET from a Google TVs and Limited Input devices OAuth client to the build environment."
+            error =
+                "Google TV OAuth credentials are not configured in this build. Add YOUTUBE_TV_CLIENT_ID and YOUTUBE_TV_CLIENT_SECRET from a Google TVs and Limited Input devices OAuth client to the build environment."
             return
         }
         scope.launch {
