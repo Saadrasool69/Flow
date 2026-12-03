@@ -146,7 +146,13 @@ jobs:
           distribution: 'temurin'
 
       - name: Use CI Gradle properties
-        run: mkdir -p ~/.gradle && cp .github/ci-gradle.properties ~/.gradle/gradle.properties
+        run: |
+          mkdir -p ~/.gradle
+          cp .github/ci-gradle.properties ~/.gradle/gradle.properties
+          # Lint's Kotlin compilation needs the larger compiler heap; keep
+          # Gradle itself smaller on this dedicated runner, as in unit tests.
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8/' ~/.gradle/gradle.properties
+          sed -i 's/^kotlin.daemon.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=768m/' ~/.gradle/gradle.properties
 
       # Read-only for the same reason as the checks job. Lint is never the
       # slowest job, so re-downloading its own dependencies costs no wall time.
