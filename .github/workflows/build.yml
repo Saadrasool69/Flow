@@ -97,7 +97,13 @@ jobs:
           distribution: 'temurin'
 
       - name: Use CI Gradle properties
-        run: mkdir -p ~/.gradle && cp .github/ci-gradle.properties ~/.gradle/gradle.properties
+        run: |
+          mkdir -p ~/.gradle
+          cp .github/ci-gradle.properties ~/.gradle/gradle.properties
+          # Test compilation is Kotlin-heap bound; reserve 4 GB for the Kotlin
+          # daemon and keep the Gradle process at 2 GB on this dedicated runner.
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8/' ~/.gradle/gradle.properties
+          sed -i 's/^kotlin.daemon.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=768m/' ~/.gradle/gradle.properties
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
