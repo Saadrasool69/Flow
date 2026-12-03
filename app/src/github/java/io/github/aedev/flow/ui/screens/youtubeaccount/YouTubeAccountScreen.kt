@@ -38,6 +38,7 @@ import io.github.aedev.flow.data.youtubeaccount.YouTubeAccountVideo
 import io.github.aedev.flow.data.youtubeaccount.YouTubeGoogleAuthorization
 import io.github.aedev.flow.data.youtubeaccount.YouTubeGoogleIdentity
 import io.github.aedev.flow.ui.components.layout.topbar.FlowTopBar
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
@@ -80,7 +81,14 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
             loading = true
             error = null
             try {
-                identity = runCatching { api.getGoogleIdentity(accessToken) }.getOrNull()
+                identity =
+                    try {
+                        api.getGoogleIdentity(accessToken)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
                 channel = api.getMyChannel(accessToken)
                 val subscriptionPage = api.getMySubscriptions(accessToken)
                 subscriptions = subscriptionPage.items
@@ -91,6 +99,8 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                 val likedPage = api.getMyLikedVideos(accessToken)
                 likedVideos = likedPage.items
                 likedVideosNextToken = likedPage.nextPageToken
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (failure: Exception) {
                 error = failure.message ?: "Unable to load YouTube account data"
             } finally {
@@ -195,6 +205,8 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
             try {
                 api.unsubscribe(lastAccessToken, subscription.subscriptionId)
                 subscriptions = subscriptions.filterNot { it.subscriptionId == subscription.subscriptionId }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (failure: Exception) {
                 error = failure.message ?: "Unable to unsubscribe from this channel"
             } finally {
@@ -211,6 +223,8 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                 val page = api.getMySubscriptions(lastAccessToken, token)
                 subscriptions = subscriptions + page.items
                 subscriptionNextToken = page.nextPageToken
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (failure: Exception) {
                 error = failure.message ?: "Unable to load more subscriptions"
             } finally {
@@ -227,6 +241,8 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                 val page = api.getMyLikedVideos(lastAccessToken, token)
                 likedVideos = likedVideos + page.items
                 likedVideosNextToken = page.nextPageToken
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (failure: Exception) {
                 error = failure.message ?: "Unable to load more liked videos"
             } finally {
@@ -243,6 +259,8 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                 val page = api.getMyPlaylists(lastAccessToken, token)
                 playlists = playlists + page.items
                 playlistNextToken = page.nextPageToken
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (failure: Exception) {
                 error = failure.message ?: "Unable to load more playlists"
             } finally {
