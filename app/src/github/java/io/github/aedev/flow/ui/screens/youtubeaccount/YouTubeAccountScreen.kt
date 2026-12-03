@@ -34,8 +34,8 @@ import io.github.aedev.flow.data.youtubeaccount.YouTubeAccountChannel
 import io.github.aedev.flow.data.youtubeaccount.YouTubeAccountDataSource
 import io.github.aedev.flow.data.youtubeaccount.YouTubeAccountPlaylist
 import io.github.aedev.flow.data.youtubeaccount.YouTubeAccountSubscription
-import io.github.aedev.flow.data.youtubeaccount.YouTubeGoogleIdentity
 import io.github.aedev.flow.data.youtubeaccount.YouTubeGoogleAuthorization
+import io.github.aedev.flow.data.youtubeaccount.YouTubeGoogleIdentity
 import io.github.aedev.flow.ui.components.layout.topbar.FlowTopBar
 import kotlinx.coroutines.launch
 
@@ -142,9 +142,13 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
     fun disconnectGoogleAccount() {
         val client = authorization
         if (client == null) {
+            identity = null
             channel = null
             subscriptions = emptyList()
             playlists = emptyList()
+            subscriptionNextToken = null
+            playlistNextToken = null
+            lastAccessToken = ""
             return
         }
         loading = true
@@ -213,7 +217,7 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
-                if (channel == null) {
+                if (channel == null && identity == null) {
                     Button(
                         onClick = ::connectGoogleAccount,
                         enabled = !loading,
