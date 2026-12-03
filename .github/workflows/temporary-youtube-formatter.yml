@@ -24,6 +24,8 @@ jobs:
           distribution: temurin
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
+      - name: Limit formatter to pull-request changes
+        run: sed -i 's/52c4928e5af05141080f46f6c1e41cbf9c457023/bcddece44b836b995f85df02d3c530603d68cbd1/' build.gradle.kts
       - name: Apply repository formatter
         run: |
           chmod +x ./gradlew
