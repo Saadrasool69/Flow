@@ -57,7 +57,7 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
             loading = true
             error = null
             try {
-                identity = api.getGoogleIdentity(accessToken)
+                identity = runCatching { api.getGoogleIdentity(accessToken) }.getOrNull()
                 channel = api.getMyChannel(accessToken)
                 subscriptions = api.getMySubscriptions(accessToken).items
                 playlists = api.getMyPlaylists(accessToken).items
