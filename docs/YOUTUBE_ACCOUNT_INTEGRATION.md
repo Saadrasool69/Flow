@@ -17,6 +17,12 @@ The GitHub build includes a Google account screen reachable from the profile ava
 
 The write methods are API/data-layer foundations; the existing video/player UI is not yet wired to expose every like, comment, subscribe or playlist action.
 
+## NewTube / SmartTube sign-in comparison
+
+NewTube's account sign-in is not the same as Android's Google Identity AuthorizationClient flow used by this initial account screen. NewTube delegates to SmartTube's YouTube TV-style device-code flow: request a user code, ask the user to approve it in a browser, poll for a token, then refresh that token and attach it as an authorization header to YouTube/InnerTube requests. It is a separate account-session layer, not a Google Sign-In button that automatically supplies InnerTube cookies.
+
+Google's official TV/limited-input device flow only permits the `youtube` and `youtube.readonly` YouTube scopes; it does not permit `youtube.force-ssl`. The current GitHub account screen uses the Android app authorization flow with `youtube.force-ssl` for the Data API write methods. A future TV-style InnerTube session must therefore be implemented as a separate, explicitly configured flow (or the scopes and supported operations must be redesigned). Do not copy an access token into cookies or reuse the wrong OAuth client type.
+
 ## Important YouTube API limitations
 
 The official YouTube Data API v3 does **not** provide a supported endpoint for retrieving a user's watch history or Watch Later contents. Its `playlistItems.list` documentation explicitly identifies those collections as inaccessible. The Data API also does not provide a supported personalized Home recommendations feed. These features cannot honestly be marked complete using this API.
