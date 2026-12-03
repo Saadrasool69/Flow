@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,13 +38,17 @@ import io.github.aedev.flow.data.youtubeaccount.YouTubeAccountSubscription
 import io.github.aedev.flow.data.youtubeaccount.YouTubeAccountVideo
 import io.github.aedev.flow.data.youtubeaccount.YouTubeGoogleAuthorization
 import io.github.aedev.flow.data.youtubeaccount.YouTubeGoogleIdentity
+import io.github.aedev.flow.data.local.ChannelSubscription
+import io.github.aedev.flow.data.local.SubscriptionRepository
+import io.github.aedev.flow.data.subscriptions.refreshSubscriptionsAtStartup
 import io.github.aedev.flow.ui.components.layout.topbar.FlowTopBar
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
 fun YouTubeAccountScreen(onBackClick: () -> Unit) {
-    val activity = LocalContext.current as? Activity
+    val context = LocalContext.current
+    val activity = context as? Activity
     val scope = rememberCoroutineScope()
     val api = remember { YouTubeAccountDataSource() }
     val authorization = remember(activity) { activity?.let(::YouTubeGoogleAuthorization) }
@@ -90,9 +95,31 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                         null
                     }
                 channel = api.getMyChannel(accessToken)
-                val subscriptionPage = api.getMySubscriptions(accessToken)
-                subscriptions = subscriptionPage.items
-                subscriptionNextToken = subscriptionPage.nextPageToken
+                // Load every page so the local subscription feed receives the complete Google
+                // subscription list, not just the first 50 channels.
+                val allSubscriptions = mutableListOf<YouTubeAccountSubscription>()
+                var nextSubscriptionPage: String? = null
+                do {
+                    val page = api.getMySubscriptions(accessToken, nextSubscriptionPage)
+                    allSubscriptions += page.items
+                    nextSubscriptionPage = page.nextPageToken
+                } while (nextSubscriptionPage != null)
+                subscriptions = allSubscriptions
+                subscriptionNextToken = null
+
+                // Flow Home and Subscriptions already consume this local repository.
+                // Import Google subscriptions there, then refresh the existing upload cache.
+                SubscriptionRepository.getInstance(context).subscribeAll(
+                    allSubscriptions.map { subscription ->
+                        ChannelSubscription(
+                            channelId = subscription.channelId,
+                            channelName = subscription.title,
+                            channelThumbnail = subscription.thumbnailUrl.orEmpty(),
+                        )
+                    },
+                )
+                refreshSubscriptionsAtStartup(context)
+
                 val playlistPage = api.getMyPlaylists(accessToken)
                 playlists = playlistPage.items
                 playlistNextToken = playlistPage.nextPageToken
@@ -173,6 +200,27 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
             }
     }
 
+    // AuthorizationClient returns a cached/fresh access token without opening consent again
+    // when this app already has the requested grant. This restores the account whenever the
+    // screen is recreated; the short-lived access token itself remains memory-only.
+    LaunchedEffect(authorization) {
+        val client = authorization ?: return@LaunchedEffect
+        loading = true
+        client.requestAuthorization()
+            .addOnSuccessListener { result ->
+                if (result.hasResolution()) {
+                    // No grant is currently available. Leave the explicit sign-in button visible.
+                    loading = false
+                } else {
+                    handleAuthorizationResult(result)
+                }
+            }
+            .addOnFailureListener { failure ->
+                loading = false
+                error = failure.message ?: "Unable to restore Google authorization"
+            }
+    }
+
     fun disconnectGoogleAccount() {
         val client = authorization
         if (client == null) {
@@ -204,6 +252,7 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
             error = null
             try {
                 api.unsubscribe(lastAccessToken, subscription.subscriptionId)
+                SubscriptionRepository.getInstance(context).unsubscribe(subscription.channelId)
                 subscriptions = subscriptions.filterNot { it.subscriptionId == subscription.subscriptionId }
             } catch (cancelled: CancellationException) {
                 throw cancelled
