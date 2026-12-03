@@ -34,6 +34,7 @@ import io.github.aedev.flow.data.youtubeaccount.YouTubeAccountChannel
 import io.github.aedev.flow.data.youtubeaccount.YouTubeAccountDataSource
 import io.github.aedev.flow.data.youtubeaccount.YouTubeAccountPlaylist
 import io.github.aedev.flow.data.youtubeaccount.YouTubeAccountSubscription
+import io.github.aedev.flow.data.youtubeaccount.YouTubeAccountVideo
 import io.github.aedev.flow.data.youtubeaccount.YouTubeGoogleAuthorization
 import io.github.aedev.flow.data.youtubeaccount.YouTubeGoogleIdentity
 import io.github.aedev.flow.ui.components.layout.topbar.FlowTopBar
@@ -49,8 +50,10 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
     var channel by remember { mutableStateOf<YouTubeAccountChannel?>(null) }
     var subscriptions by remember { mutableStateOf<List<YouTubeAccountSubscription>>(emptyList()) }
     var playlists by remember { mutableStateOf<List<YouTubeAccountPlaylist>>(emptyList()) }
+    var likedVideos by remember { mutableStateOf<List<YouTubeAccountVideo>>(emptyList()) }
     var subscriptionNextToken by remember { mutableStateOf<String?>(null) }
     var playlistNextToken by remember { mutableStateOf<String?>(null) }
+    var likedVideosNextToken by remember { mutableStateOf<String?>(null) }
     var lastAccessToken by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -69,6 +72,9 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                 val playlistPage = api.getMyPlaylists(accessToken)
                 playlists = playlistPage.items
                 playlistNextToken = playlistPage.nextPageToken
+                val likedPage = api.getMyLikedVideos(accessToken)
+                likedVideos = likedPage.items
+                likedVideosNextToken = likedPage.nextPageToken
             } catch (failure: Exception) {
                 error = failure.message ?: "Unable to load YouTube account data"
             } finally {
@@ -146,8 +152,10 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
             channel = null
             subscriptions = emptyList()
             playlists = emptyList()
+            likedVideos = emptyList()
             subscriptionNextToken = null
             playlistNextToken = null
+            likedVideosNextToken = null
             lastAccessToken = ""
             return
         }
@@ -158,8 +166,10 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                 channel = null
                 subscriptions = emptyList()
                 playlists = emptyList()
+                likedVideos = emptyList()
                 subscriptionNextToken = null
                 playlistNextToken = null
+                likedVideosNextToken = null
                 lastAccessToken = ""
                 error = null
                 loading = false
@@ -181,6 +191,22 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                 subscriptionNextToken = page.nextPageToken
             } catch (failure: Exception) {
                 error = failure.message ?: "Unable to load more subscriptions"
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    fun loadMoreLikedVideos() {
+        val token = likedVideosNextToken ?: return
+        scope.launch {
+            loading = true
+            try {
+                val page = api.getMyLikedVideos(lastAccessToken, token)
+                likedVideos = likedVideos + page.items
+                likedVideosNextToken = page.nextPageToken
+            } catch (failure: Exception) {
+                error = failure.message ?: "Unable to load more liked videos"
             } finally {
                 loading = false
             }
@@ -288,6 +314,31 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                     item {
                         OutlinedButton(onClick = ::loadMoreSubscriptions, enabled = !loading) {
                             Text("Load more subscriptions")
+                        }
+                    }
+                }
+                item { Text("Liked videos", style = MaterialTheme.typography.titleMedium) }
+                if (likedVideos.isEmpty()) {
+                    item {
+                        Text(
+                            "No liked videos were returned for this account.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                items(likedVideos, key = { it.videoId }) { video ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(video.title, style = MaterialTheme.typography.titleSmall)
+                            Text(video.channelTitle, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                if (likedVideosNextToken != null) {
+                    item {
+                        OutlinedButton(onClick = ::loadMoreLikedVideos, enabled = !loading) {
+                            Text("Load more liked videos")
                         }
                     }
                 }
