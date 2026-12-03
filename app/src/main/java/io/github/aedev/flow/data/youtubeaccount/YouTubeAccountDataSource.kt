@@ -22,7 +22,8 @@ class YouTubeAccountDataSource(
 ) {
     suspend fun getGoogleIdentity(accessToken: String): YouTubeGoogleIdentity =
         withContext(Dispatchers.IO) {
-            val json = getJson("https://www.googleapis.com/oauth2/v3/userinfo", accessToken, emptyMap())
+            val json =
+                getJson("https://www.googleapis.com/oauth2/v3/userinfo", accessToken, emptyMap())
             YouTubeGoogleIdentity(
                 subject = json.optString("sub"),
                 name = json.optString("name"),
@@ -50,7 +51,10 @@ class YouTubeAccountDataSource(
             val thumbnail =
                 listOf("high", "medium", "default")
                     .firstNotNullOfOrNull {
-                        thumbnails.optJSONObject(it)?.optString("url")?.takeIf(String::isNotBlank)
+                        thumbnails
+                                            .optJSONObject(it)
+                                            ?.optString("url")
+                                            ?.takeIf(String::isNotBlank)
                     }
             val related = item.optJSONObject("contentDetails")?.optJSONObject("relatedPlaylists")
 
@@ -62,7 +66,8 @@ class YouTubeAccountDataSource(
                 thumbnailUrl = thumbnail,
                 subscriberCount =
                     item.optJSONObject("statistics")?.optString("subscriberCount")?.toLongOrNull(),
-                videoCount = item.optJSONObject("statistics")?.optString("videoCount")?.toLongOrNull(),
+                videoCount =
+                    item.optJSONObject("statistics")?.optString("videoCount")?.toLongOrNull(),
                 uploadsPlaylistId = related?.optString("uploads")?.takeIf(String::isNotBlank),
                 likesPlaylistId = related?.optString("likes")?.takeIf(String::isNotBlank),
             )
@@ -77,7 +82,8 @@ class YouTubeAccountDataSource(
             pageToken?.let { params["pageToken"] = it }
             val json = getJson("subscriptions", accessToken, params)
             val items = json.optJSONArray("items")
-            val values = buildList {
+            val values =
+                buildList {
                 if (items != null) {
                     for (index in 0 until items.length()) {
                         val item = items.optJSONObject(index) ?: continue
@@ -157,7 +163,8 @@ class YouTubeAccountDataSource(
             pageToken?.let { params["pageToken"] = it }
             val json = getJson("videos", accessToken, params)
             val items = json.optJSONArray("items")
-            val videos = buildList {
+            val videos =
+                buildList {
                 if (items != null) {
                     for (index in 0 until items.length()) {
                         val item = items.optJSONObject(index) ?: continue
@@ -200,18 +207,22 @@ class YouTubeAccountDataSource(
             pageToken?.let { params["pageToken"] = it }
             val json = getJson("commentThreads", accessToken, params)
             val items = json.optJSONArray("items")
-            val comments = buildList {
+            val comments =
+                buildList {
                 if (items != null) {
                     for (index in 0 until items.length()) {
                         val item = items.optJSONObject(index) ?: continue
-                        val top = item.optJSONObject("snippet")?.optJSONObject("topLevelComment") ?: continue
+                        val top =
+                            item.optJSONObject("snippet")?.optJSONObject("topLevelComment") ?: continue
                         val snippet = top.optJSONObject("snippet") ?: JSONObject()
                         add(
                             YouTubeAccountComment(
                                 commentId = top.optString("id"),
                                 author = snippet.optString("authorDisplayName"),
                                 authorChannelId =
-                                    snippet.optJSONObject("authorChannelId")?.optString("value").orEmpty(),
+                                    snippet.optJSONObject("authorChannelId")
+                                        ?.optString("value")
+                                        .orEmpty(),
                                 text = snippet.optString("textDisplay"),
                                 likeCount = snippet.optInt("likeCount"),
                                 publishedAt = snippet.optString("publishedAt"),
@@ -223,7 +234,9 @@ class YouTubeAccountDataSource(
             YouTubeAccountPage(comments, json.optString("nextPageToken").takeIf(String::isNotBlank))
         }
 
-    /** Posts a top-level comment. The API may reject comments when comments are disabled or restricted. */
+    /**
+     * Posts a top-level comment. The API may reject comments when comments are disabled or restricted.
+     */
     suspend fun postVideoComment(accessToken: String, videoId: String, text: String) =
         withContext(Dispatchers.IO) {
             require(videoId.isNotBlank()) { "Video ID is required" }
@@ -279,13 +292,18 @@ class YouTubeAccountDataSource(
     /** Add a video to one of the user's editable playlists. */
     suspend fun addVideoToPlaylist(accessToken: String, playlistId: String, videoId: String) =
         withContext(Dispatchers.IO) {
-            require(playlistId.isNotBlank() && videoId.isNotBlank()) { "Playlist and video IDs are required" }
+            require(playlistId.isNotBlank() && videoId.isNotBlank()) {
+                "Playlist and video IDs are required"
+            }
             val body =
                 JSONObject().put(
                     "snippet",
                     JSONObject()
                         .put("playlistId", playlistId)
-                        .put("resourceId", JSONObject().put("kind", "youtube#video").put("videoId", videoId)),
+                        .put(
+                            "resourceId",
+                            JSONObject().put("kind", "youtube#video").put("videoId", videoId),
+                        ),
                 )
             postJson("playlistItems", accessToken, mapOf("part" to "snippet"), body)
         }
@@ -297,7 +315,11 @@ class YouTubeAccountDataSource(
             deleteJson("playlistItems", accessToken, mapOf("id" to playlistItemId))
         }
 
-    private fun getJson(endpoint: String, accessToken: String, parameters: Map<String, String>): JSONObject =
+    private fun getJson(
+        endpoint: String,
+        accessToken: String,
+        parameters: Map<String, String>,
+    ): JSONObject =
         executeJson("GET", endpoint, accessToken, parameters, null)
 
     private fun postJson(
@@ -321,7 +343,8 @@ class YouTubeAccountDataSource(
         body: JSONObject?,
     ): JSONObject {
         require(accessToken.isNotBlank()) { "Google authorization is required" }
-        val query = parameters.entries.joinToString("&") { (key, value) -> "${encode(key)}=${encode(value)}" }
+        val query =
+            parameters.entries.joinToString("&") { (key, value) -> "${encode(key)}=${encode(value)}" }
         val url =
             (if (endpoint.startsWith("https://")) endpoint else "$API_BASE/$endpoint") +
                 if (query.isEmpty()) "" else "?$query"
@@ -342,7 +365,9 @@ class YouTubeAccountDataSource(
             val responseText = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 val message =
-                    runCatching { JSONObject(responseText).optJSONObject("error")?.optString("message") }
+                    runCatching {
+                        JSONObject(responseText).optJSONObject("error")?.optString("message")
+                    }
                         .getOrNull()
                         ?.takeIf(String::isNotBlank)
                         ?: "YouTube API request failed (${response.code})"
