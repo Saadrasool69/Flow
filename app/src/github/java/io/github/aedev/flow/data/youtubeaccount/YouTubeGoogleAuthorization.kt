@@ -27,7 +27,14 @@ class YouTubeGoogleAuthorization(activity: Activity) {
         val request =
             AuthorizationRequest
                 .builder()
-                .setRequestedScopes(listOf(Scope(YOUTUBE_READ_ONLY_SCOPE)))
+                .setRequestedScopes(
+                    listOf(
+                        Scope(YOUTUBE_READ_ONLY_SCOPE),
+                        Scope("openid"),
+                        Scope("email"),
+                        Scope("profile"),
+                    ),
+                )
                 .build()
         return client.authorize(request)
     }
@@ -37,7 +44,15 @@ class YouTubeGoogleAuthorization(activity: Activity) {
 
     /** Revoke this app's Google authorization when the user disconnects their account. */
     fun revokeAccess() = client.revokeAccess(
-        RevokeAccessRequest.builder().setScopes(listOf(Scope(YOUTUBE_READ_ONLY_SCOPE))).build(),
+        RevokeAccessRequest.builder()
+            .setScopes(
+                listOf(
+                    Scope(YOUTUBE_READ_ONLY_SCOPE),
+                    Scope("openid"),
+                    Scope("email"),
+                    Scope("profile"),
+                ),
+            ).build(),
     )
 
     companion object {
