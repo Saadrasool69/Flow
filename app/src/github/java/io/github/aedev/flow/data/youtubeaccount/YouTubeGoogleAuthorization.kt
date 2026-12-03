@@ -10,7 +10,7 @@ import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Task
 
 /**
- * Google authorization for private YouTube account data.
+ * Google authorization for YouTube account operations.
  *
  * This is deliberately separate from InnerTube: public/anonymous playback must not depend on
  * Google Play services or an authenticated YouTube session.
@@ -29,7 +29,7 @@ class YouTubeGoogleAuthorization(activity: Activity) {
                 .builder()
                 .setRequestedScopes(
                     listOf(
-                        Scope(YOUTUBE_READ_ONLY_SCOPE),
+                        Scope(YOUTUBE_FULL_ACCESS_SCOPE),
                         Scope("openid"),
                         Scope("email"),
                         Scope("profile"),
@@ -43,19 +43,25 @@ class YouTubeGoogleAuthorization(activity: Activity) {
         client.getAuthorizationResultFromIntent(data)
 
     /** Revoke this app's Google authorization when the user disconnects their account. */
-    fun revokeAccess() = client.revokeAccess(
-        RevokeAccessRequest.builder()
-            .setScopes(
-                listOf(
-                    Scope(YOUTUBE_READ_ONLY_SCOPE),
-                    Scope("openid"),
-                    Scope("email"),
-                    Scope("profile"),
-                ),
-            ).build(),
-    )
+    fun revokeAccess() =
+        client.revokeAccess(
+            RevokeAccessRequest
+                .builder()
+                .setScopes(
+                    listOf(
+                        Scope(YOUTUBE_FULL_ACCESS_SCOPE),
+                        Scope("openid"),
+                        Scope("email"),
+                        Scope("profile"),
+                    ),
+                ).build(),
+        )
 
     companion object {
-        const val YOUTUBE_READ_ONLY_SCOPE = "https://www.googleapis.com/auth/youtube.readonly"
+        /**
+         * Needed for account reads and user-authorized actions such as rating videos,
+         * subscribing to channels, and managing playlist items/comments.
+         */
+        const val YOUTUBE_FULL_ACCESS_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl"
     }
 }
