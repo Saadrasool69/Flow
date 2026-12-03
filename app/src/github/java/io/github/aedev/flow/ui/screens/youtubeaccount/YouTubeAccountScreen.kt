@@ -49,18 +49,26 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
     var channel by remember { mutableStateOf<YouTubeAccountChannel?>(null) }
     var subscriptions by remember { mutableStateOf<List<YouTubeAccountSubscription>>(emptyList()) }
     var playlists by remember { mutableStateOf<List<YouTubeAccountPlaylist>>(emptyList()) }
+    var subscriptionNextToken by remember { mutableStateOf<String?>(null) }
+    var playlistNextToken by remember { mutableStateOf<String?>(null) }
+    var lastAccessToken by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
     fun loadAccountData(accessToken: String) {
+        lastAccessToken = accessToken
         scope.launch {
             loading = true
             error = null
             try {
                 identity = runCatching { api.getGoogleIdentity(accessToken) }.getOrNull()
                 channel = api.getMyChannel(accessToken)
-                subscriptions = api.getMySubscriptions(accessToken).items
-                playlists = api.getMyPlaylists(accessToken).items
+                val subscriptionPage = api.getMySubscriptions(accessToken)
+                subscriptions = subscriptionPage.items
+                subscriptionNextToken = subscriptionPage.nextPageToken
+                val playlistPage = api.getMyPlaylists(accessToken)
+                playlists = playlistPage.items
+                playlistNextToken = playlistPage.nextPageToken
             } catch (failure: Exception) {
                 error = failure.message ?: "Unable to load YouTube account data"
             } finally {
@@ -146,6 +154,9 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                 channel = null
                 subscriptions = emptyList()
                 playlists = emptyList()
+                subscriptionNextToken = null
+                playlistNextToken = null
+                lastAccessToken = ""
                 error = null
                 loading = false
             }
@@ -153,6 +164,39 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                 loading = false
                 error = failure.message ?: "Unable to disconnect Google account"
             }
+    }
+
+
+    fun loadMoreSubscriptions() {
+        val token = subscriptionNextToken ?: return
+        scope.launch {
+            loading = true
+            try {
+                val page = api.getMySubscriptions(lastAccessToken, token)
+                subscriptions = subscriptions + page.items
+                subscriptionNextToken = page.nextPageToken
+            } catch (failure: Exception) {
+                error = failure.message ?: "Unable to load more subscriptions"
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    fun loadMorePlaylists() {
+        val token = playlistNextToken ?: return
+        scope.launch {
+            loading = true
+            try {
+                val page = api.getMyPlaylists(lastAccessToken, token)
+                playlists = playlists + page.items
+                playlistNextToken = page.nextPageToken
+            } catch (failure: Exception) {
+                error = failure.message ?: "Unable to load more playlists"
+            } finally {
+                loading = false
+            }
+        }
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -236,12 +280,26 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                         }
                     }
                 }
+                if (subscriptionNextToken != null) {
+                    item {
+                        OutlinedButton(onClick = ::loadMoreSubscriptions, enabled = !loading) {
+                            Text("Load more subscriptions")
+                        }
+                    }
+                }
                 item { Text("Your playlists", style = MaterialTheme.typography.titleMedium) }
                 items(playlists, key = { it.playlistId }) { playlist ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp)) {
                             Text(playlist.title, style = MaterialTheme.typography.titleSmall)
                             Text("${playlist.itemCount ?: 0} videos · ${playlist.privacyStatus ?: "unknown privacy"}", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                if (playlistNextToken != null) {
+                    item {
+                        OutlinedButton(onClick = ::loadMorePlaylists, enabled = !loading) {
+                            Text("Load more playlists")
                         }
                     }
                 }
