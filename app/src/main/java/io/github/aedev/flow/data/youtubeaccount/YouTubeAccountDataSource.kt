@@ -130,7 +130,10 @@ class YouTubeAccountDataSource(
             }
         val request =
             Request.Builder()
-                .url(if (endpoint.startsWith("https://")) "$endpoint?$query" else "$API_BASE/$endpoint?$query")
+                .url(
+                    (if (endpoint.startsWith("https://")) endpoint else "$API_BASE/$endpoint") +
+                        if (query.isEmpty()) "" else "?$query",
+                )
                 .header("Authorization", "Bearer $accessToken")
                 .header("Accept", "application/json")
                 .get()
