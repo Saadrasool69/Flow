@@ -478,6 +478,7 @@ fun FlowApp(
                                         onOpenSettings = { navController.navigate("settings") },
                                         onOpenSettingsPage = mediaNavigator::openSettings,
                                         viewModel = profileSwitchViewModel,
+                                        onOpenYouTubeAccount = { navController.navigate("youtube-account") },
                                     )
                                 },
                             ) {
