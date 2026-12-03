@@ -58,7 +58,23 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    // Clear account-scoped data together so a failed account switch can never leave the
+    // previous channel's subscriptions visible under a newly authorized access token.
+    fun clearAccountData() {
+        identity = null
+        channel = null
+        subscriptions = emptyList()
+        playlists = emptyList()
+        likedVideos = emptyList()
+        subscriptionNextToken = null
+        playlistNextToken = null
+        likedVideosNextToken = null
+    }
+
     fun loadAccountData(accessToken: String) {
+        if (lastAccessToken != accessToken) {
+            clearAccountData()
+        }
         lastAccessToken = accessToken
         scope.launch {
             loading = true
@@ -150,14 +166,7 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
     fun disconnectGoogleAccount() {
         val client = authorization
         if (client == null) {
-            identity = null
-            channel = null
-            subscriptions = emptyList()
-            playlists = emptyList()
-            likedVideos = emptyList()
-            subscriptionNextToken = null
-            playlistNextToken = null
-            likedVideosNextToken = null
+            clearAccountData()
             lastAccessToken = ""
             return
         }
@@ -165,14 +174,7 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
         client
             .revokeAccess()
             .addOnSuccessListener {
-                identity = null
-                channel = null
-                subscriptions = emptyList()
-                playlists = emptyList()
-                likedVideos = emptyList()
-                subscriptionNextToken = null
-                playlistNextToken = null
-                likedVideosNextToken = null
+                clearAccountData()
                 lastAccessToken = ""
                 error = null
                 loading = false
@@ -266,7 +268,7 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
-                if (channel == null && identity == null) {
+                if (lastAccessToken.isBlank()) {
                     Button(
                         onClick = ::connectGoogleAccount,
                         enabled = !loading,
