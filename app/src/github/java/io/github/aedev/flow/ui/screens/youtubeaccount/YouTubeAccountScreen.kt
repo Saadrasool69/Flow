@@ -296,7 +296,10 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp)) {
                             Text(playlist.title, style = MaterialTheme.typography.titleSmall)
-                            Text("${playlist.itemCount ?: 0} videos · ${playlist.privacyStatus ?: "unknown privacy"}", style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                "${playlist.itemCount ?: 0} videos · ${playlist.privacyStatus ?: "unknown privacy"}",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                         }
                     }
                 }
