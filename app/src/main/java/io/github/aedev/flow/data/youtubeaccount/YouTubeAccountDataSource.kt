@@ -79,7 +79,9 @@ class YouTubeAccountDataSource(
                         val thumbnails = snippet.optJSONObject("thumbnails") ?: JSONObject()
                         val image =
                             listOf("high", "medium", "default")
-                                .firstNotNullOfOrNull { thumbnails.optJSONObject(it)?.optString("url")?.takeIf(String::isNotBlank) }
+                                .firstNotNullOfOrNull {
+                                    thumbnails.optJSONObject(it)?.optString("url")?.takeIf(String::isNotBlank)
+                                }
                         add(
                             YouTubeAccountSubscription(
                                 channelId = resource.optString("channelId"),
@@ -196,7 +198,8 @@ class YouTubeAccountDataSource(
                             YouTubeAccountComment(
                                 commentId = top.optString("id"),
                                 author = snippet.optString("authorDisplayName"),
-                                authorChannelId = snippet.optJSONObject("authorChannelId")?.optString("value").orEmpty(),
+                                authorChannelId =
+                                    snippet.optJSONObject("authorChannelId")?.optString("value").orEmpty(),
                                 text = snippet.optString("textDisplay"),
                                 likeCount = snippet.optInt("likeCount"),
                                 publishedAt = snippet.optString("publishedAt"),
@@ -219,7 +222,10 @@ class YouTubeAccountDataSource(
                         "snippet",
                         JSONObject()
                             .put("videoId", videoId)
-                            .put("topLevelComment", JSONObject().put("snippet", JSONObject().put("textOriginal", text))),
+                            .put(
+                                "topLevelComment",
+                                JSONObject().put("snippet", JSONObject().put("textOriginal", text)),
+                            ),
                     )
             postJson("commentThreads", accessToken, mapOf("part" to "snippet"), body)
         }
