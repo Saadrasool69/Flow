@@ -98,7 +98,8 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
             loading = false
             if (result.resultCode == Activity.RESULT_OK) {
                 try {
-                    val data: Intent = result.data ?: throw IllegalStateException("Authorization returned no result")
+                    val data: Intent =
+                        result.data ?: throw IllegalStateException("Authorization returned no result")
                     val authResult =
                         authorization?.authorizationResultFromIntent(data)
                             ?: throw IllegalStateException("Google authorization is unavailable")
@@ -140,8 +141,7 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                 } else {
                     handleAuthorizationResult(result)
                 }
-            }
-            .addOnFailureListener { failure ->
+            }.addOnFailureListener { failure ->
                 loading = false
                 error = failure.message ?: "Google authorization failed"
             }
@@ -162,7 +162,8 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
             return
         }
         loading = true
-        client.revokeAccess()
+        client
+            .revokeAccess()
             .addOnSuccessListener {
                 identity = null
                 channel = null
@@ -175,13 +176,11 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                 lastAccessToken = ""
                 error = null
                 loading = false
-            }
-            .addOnFailureListener { failure ->
+            }.addOnFailureListener { failure ->
                 loading = false
                 error = failure.message ?: "Unable to disconnect Google account"
             }
     }
-
 
     fun unsubscribeFromChannel(subscription: YouTubeAccountSubscription) {
         if (subscription.subscriptionId.isBlank()) {
@@ -201,7 +200,6 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
             }
         }
     }
-
 
     fun loadMoreSubscriptions() {
         val token = subscriptionNextToken ?: return
@@ -255,7 +253,9 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
         FlowTopBar(title = "YouTube account", onBack = onBackClick)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                16.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
@@ -295,14 +295,21 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                 }
                 error?.let {
                     Spacer(Modifier.height(8.dp))
-                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        it,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
             }
             identity?.let { google ->
                 item {
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(google.name.ifBlank { "Google account" }, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                google.name.ifBlank { "Google account" },
+                                style = MaterialTheme.typography.titleMedium,
+                            )
                             Text(google.email, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
@@ -314,7 +321,10 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(account.title, style = MaterialTheme.typography.titleLarge)
                             account.customUrl?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-                            Text("Channel ID: ${account.channelId}", style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                "Channel ID: ${account.channelId}",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                             Text("Subscribers: ${account.subscriberCount ?: "Hidden"}")
                             Text("Videos: ${account.videoCount ?: "Unknown"}")
                             if (account.description.isNotBlank()) {
@@ -376,7 +386,8 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                         Column(Modifier.padding(12.dp)) {
                             Text(playlist.title, style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "${playlist.itemCount ?: 0} videos · ${playlist.privacyStatus ?: "unknown privacy"}",
+                                "${playlist.itemCount ?: 0} videos · " +
+                                    "${playlist.privacyStatus ?: "unknown privacy"}",
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
