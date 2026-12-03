@@ -43,7 +43,6 @@ import io.github.aedev.flow.data.local.SubscriptionRepository
 import io.github.aedev.flow.data.subscriptions.refreshSubscriptionsAtStartup
 import io.github.aedev.flow.ui.components.layout.topbar.FlowTopBar
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
@@ -110,24 +109,13 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
 
                 // Flow Home and Subscriptions already consume this local repository.
                 // Import Google subscriptions there, then refresh the existing upload cache.
-                val localSubscriptions = SubscriptionRepository.getInstance(context)
-                val existingSubscriptions =
-                    localSubscriptions.getAllSubscriptions().first().associateBy { it.channelId }
-                localSubscriptions.subscribeAll(
+                SubscriptionRepository.getInstance(context).subscribeAll(
                     allSubscriptions.map { subscription ->
-                        val existing = existingSubscriptions[subscription.channelId]
-                        if (existing != null) {
-                            existing.copy(
-                                channelName = subscription.title,
-                                channelThumbnail = subscription.thumbnailUrl ?: existing.channelThumbnail,
-                            )
-                        } else {
-                            ChannelSubscription(
-                                channelId = subscription.channelId,
-                                channelName = subscription.title,
-                                channelThumbnail = subscription.thumbnailUrl.orEmpty(),
-                            )
-                        }
+                        ChannelSubscription(
+                            channelId = subscription.channelId,
+                            channelName = subscription.title,
+                            channelThumbnail = subscription.thumbnailUrl.orEmpty(),
+                        )
                     },
                 )
                 refreshSubscriptionsAtStartup(context)
