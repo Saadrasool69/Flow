@@ -253,9 +253,10 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
         FlowTopBar(title = "YouTube account", onBack = onBackClick)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                16.dp,
-            ),
+            contentPadding =
+                androidx.compose.foundation.layout.PaddingValues(
+                    16.dp,
+                ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
