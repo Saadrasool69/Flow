@@ -52,9 +52,9 @@ class YouTubeAccountDataSource(
                 listOf("high", "medium", "default")
                     .firstNotNullOfOrNull {
                         thumbnails
-                                            .optJSONObject(it)
-                                            ?.optString("url")
-                                            ?.takeIf(String::isNotBlank)
+                            .optJSONObject(it)
+                            ?.optString("url")
+                            ?.takeIf(String::isNotBlank)
                     }
             val related = item.optJSONObject("contentDetails")?.optJSONObject("relatedPlaylists")
 
@@ -84,29 +84,29 @@ class YouTubeAccountDataSource(
             val items = json.optJSONArray("items")
             val values =
                 buildList {
-                if (items != null) {
-                    for (index in 0 until items.length()) {
-                        val item = items.optJSONObject(index) ?: continue
-                        val snippet = item.optJSONObject("snippet") ?: continue
-                        val resource = snippet.optJSONObject("resourceId") ?: JSONObject()
-                        val thumbnails = snippet.optJSONObject("thumbnails") ?: JSONObject()
-                        val image =
-                            listOf("high", "medium", "default")
-                                .firstNotNullOfOrNull {
-                                    thumbnails.optJSONObject(it)?.optString("url")?.takeIf(String::isNotBlank)
-                                }
-                        add(
-                            YouTubeAccountSubscription(
-                                channelId = resource.optString("channelId"),
-                                title = snippet.optString("title"),
-                                description = snippet.optString("description"),
-                                thumbnailUrl = image,
-                                subscriptionId = item.optString("id"),
-                            ),
-                        )
+                    if (items != null) {
+                        for (index in 0 until items.length()) {
+                            val item = items.optJSONObject(index) ?: continue
+                            val snippet = item.optJSONObject("snippet") ?: continue
+                            val resource = snippet.optJSONObject("resourceId") ?: JSONObject()
+                            val thumbnails = snippet.optJSONObject("thumbnails") ?: JSONObject()
+                            val image =
+                                listOf("high", "medium", "default")
+                                    .firstNotNullOfOrNull {
+                                        thumbnails.optJSONObject(it)?.optString("url")?.takeIf(String::isNotBlank)
+                                    }
+                            add(
+                                YouTubeAccountSubscription(
+                                    channelId = resource.optString("channelId"),
+                                    title = snippet.optString("title"),
+                                    description = snippet.optString("description"),
+                                    thumbnailUrl = image,
+                                    subscriptionId = item.optString("id"),
+                                ),
+                            )
+                        }
                     }
                 }
-            }
             YouTubeAccountPage(values, json.optString("nextPageToken").takeIf(String::isNotBlank))
         }
 
@@ -124,28 +124,29 @@ class YouTubeAccountDataSource(
             pageToken?.let { params["pageToken"] = it }
             val json = getJson("playlists", accessToken, params)
             val items = json.optJSONArray("items")
-            val values = buildList {
-                if (items != null) {
-                    for (index in 0 until items.length()) {
-                        val item = items.optJSONObject(index) ?: continue
-                        val snippet = item.optJSONObject("snippet") ?: JSONObject()
-                        val thumbnails = snippet.optJSONObject("thumbnails") ?: JSONObject()
-                        val image =
-                            listOf("high", "medium", "default")
-                                .firstNotNullOfOrNull { thumbnails.optJSONObject(it)?.optString("url")?.takeIf(String::isNotBlank) }
-                        add(
-                            YouTubeAccountPlaylist(
-                                playlistId = item.optString("id"),
-                                title = snippet.optString("title"),
-                                description = snippet.optString("description"),
-                                thumbnailUrl = image,
-                                itemCount = item.optJSONObject("contentDetails")?.optInt("itemCount"),
-                                privacyStatus = item.optJSONObject("status")?.optString("privacyStatus"),
-                            ),
-                        )
+            val values =
+                buildList {
+                    if (items != null) {
+                        for (index in 0 until items.length()) {
+                            val item = items.optJSONObject(index) ?: continue
+                            val snippet = item.optJSONObject("snippet") ?: JSONObject()
+                            val thumbnails = snippet.optJSONObject("thumbnails") ?: JSONObject()
+                            val image =
+                                listOf("high", "medium", "default")
+                                    .firstNotNullOfOrNull { thumbnails.optJSONObject(it)?.optString("url")?.takeIf(String::isNotBlank) }
+                            add(
+                                YouTubeAccountPlaylist(
+                                    playlistId = item.optString("id"),
+                                    title = snippet.optString("title"),
+                                    description = snippet.optString("description"),
+                                    thumbnailUrl = image,
+                                    itemCount = item.optJSONObject("contentDetails")?.optInt("itemCount"),
+                                    privacyStatus = item.optJSONObject("status")?.optString("privacyStatus"),
+                                ),
+                            )
+                        }
                     }
                 }
-            }
             YouTubeAccountPage(values, json.optString("nextPageToken").takeIf(String::isNotBlank))
         }
 
@@ -155,37 +156,38 @@ class YouTubeAccountDataSource(
         pageToken: String? = null,
     ): YouTubeAccountPage<YouTubeAccountVideo> =
         withContext(Dispatchers.IO) {
-            val params = mutableMapOf(
-                "part" to "snippet,contentDetails,statistics",
-                "myRating" to "like",
-                "maxResults" to "50",
-            )
+            val params =
+                mutableMapOf(
+                    "part" to "snippet,contentDetails,statistics",
+                    "myRating" to "like",
+                    "maxResults" to "50",
+                )
             pageToken?.let { params["pageToken"] = it }
             val json = getJson("videos", accessToken, params)
             val items = json.optJSONArray("items")
             val videos =
                 buildList {
-                if (items != null) {
-                    for (index in 0 until items.length()) {
-                        val item = items.optJSONObject(index) ?: continue
-                        val snippet = item.optJSONObject("snippet") ?: JSONObject()
-                        val thumbnails = snippet.optJSONObject("thumbnails") ?: JSONObject()
-                        val thumbnail =
-                            listOf("maxres", "high", "medium", "default")
-                                .firstNotNullOfOrNull { thumbnails.optJSONObject(it)?.optString("url")?.takeIf(String::isNotBlank) }
-                        add(
-                            YouTubeAccountVideo(
-                                videoId = item.optString("id"),
-                                title = snippet.optString("title"),
-                                channelTitle = snippet.optString("channelTitle"),
-                                thumbnailUrl = thumbnail,
-                                publishedAt = snippet.optString("publishedAt"),
-                                description = snippet.optString("description"),
-                            ),
-                        )
+                    if (items != null) {
+                        for (index in 0 until items.length()) {
+                            val item = items.optJSONObject(index) ?: continue
+                            val snippet = item.optJSONObject("snippet") ?: JSONObject()
+                            val thumbnails = snippet.optJSONObject("thumbnails") ?: JSONObject()
+                            val thumbnail =
+                                listOf("maxres", "high", "medium", "default")
+                                    .firstNotNullOfOrNull { thumbnails.optJSONObject(it)?.optString("url")?.takeIf(String::isNotBlank) }
+                            add(
+                                YouTubeAccountVideo(
+                                    videoId = item.optString("id"),
+                                    title = snippet.optString("title"),
+                                    channelTitle = snippet.optString("channelTitle"),
+                                    thumbnailUrl = thumbnail,
+                                    publishedAt = snippet.optString("publishedAt"),
+                                    description = snippet.optString("description"),
+                                ),
+                            )
+                        }
                     }
                 }
-            }
             YouTubeAccountPage(videos, json.optString("nextPageToken").takeIf(String::isNotBlank))
         }
 
@@ -197,78 +199,89 @@ class YouTubeAccountDataSource(
     ): YouTubeAccountPage<YouTubeAccountComment> =
         withContext(Dispatchers.IO) {
             require(videoId.isNotBlank()) { "Video ID is required" }
-            val params = mutableMapOf(
-                "part" to "snippet",
-                "videoId" to videoId,
-                "maxResults" to "100",
-                "order" to "relevance",
-                "textFormat" to "plainText",
-            )
+            val params =
+                mutableMapOf(
+                    "part" to "snippet",
+                    "videoId" to videoId,
+                    "maxResults" to "100",
+                    "order" to "relevance",
+                    "textFormat" to "plainText",
+                )
             pageToken?.let { params["pageToken"] = it }
             val json = getJson("commentThreads", accessToken, params)
             val items = json.optJSONArray("items")
             val comments =
                 buildList {
-                if (items != null) {
-                    for (index in 0 until items.length()) {
-                        val item = items.optJSONObject(index) ?: continue
-                        val top =
-                            item.optJSONObject("snippet")?.optJSONObject("topLevelComment") ?: continue
-                        val snippet = top.optJSONObject("snippet") ?: JSONObject()
-                        add(
-                            YouTubeAccountComment(
-                                commentId = top.optString("id"),
-                                author = snippet.optString("authorDisplayName"),
-                                authorChannelId =
-                                    snippet.optJSONObject("authorChannelId")
-                                        ?.optString("value")
-                                        .orEmpty(),
-                                text = snippet.optString("textDisplay"),
-                                likeCount = snippet.optInt("likeCount"),
-                                publishedAt = snippet.optString("publishedAt"),
-                            ),
-                        )
+                    if (items != null) {
+                        for (index in 0 until items.length()) {
+                            val item = items.optJSONObject(index) ?: continue
+                            val top =
+                                item.optJSONObject("snippet")?.optJSONObject("topLevelComment") ?: continue
+                            val snippet = top.optJSONObject("snippet") ?: JSONObject()
+                            add(
+                                YouTubeAccountComment(
+                                    commentId = top.optString("id"),
+                                    author = snippet.optString("authorDisplayName"),
+                                    authorChannelId =
+                                        snippet
+                                            .optJSONObject("authorChannelId")
+                                            ?.optString("value")
+                                            .orEmpty(),
+                                    text = snippet.optString("textDisplay"),
+                                    likeCount = snippet.optInt("likeCount"),
+                                    publishedAt = snippet.optString("publishedAt"),
+                                ),
+                            )
+                        }
                     }
                 }
-            }
             YouTubeAccountPage(comments, json.optString("nextPageToken").takeIf(String::isNotBlank))
         }
 
     /**
      * Posts a top-level comment. The API may reject comments when comments are disabled or restricted.
      */
-    suspend fun postVideoComment(accessToken: String, videoId: String, text: String) =
-        withContext(Dispatchers.IO) {
-            require(videoId.isNotBlank()) { "Video ID is required" }
-            require(text.isNotBlank()) { "Comment cannot be empty" }
-            val body =
-                JSONObject()
-                    .put(
-                        "snippet",
-                        JSONObject()
-                            .put("videoId", videoId)
-                            .put(
-                                "topLevelComment",
-                                JSONObject().put("snippet", JSONObject().put("textOriginal", text)),
-                            ),
-                    )
-            postJson("commentThreads", accessToken, mapOf("part" to "snippet"), body)
-        }
+    suspend fun postVideoComment(
+        accessToken: String,
+        videoId: String,
+        text: String,
+    ) = withContext(Dispatchers.IO) {
+        require(videoId.isNotBlank()) { "Video ID is required" }
+        require(text.isNotBlank()) { "Comment cannot be empty" }
+        val body =
+            JSONObject()
+                .put(
+                    "snippet",
+                    JSONObject()
+                        .put("videoId", videoId)
+                        .put(
+                            "topLevelComment",
+                            JSONObject().put("snippet", JSONObject().put("textOriginal", text)),
+                        ),
+                )
+        postJson("commentThreads", accessToken, mapOf("part" to "snippet"), body)
+    }
 
     /** Like, dislike, or clear the rating on a video. */
-    suspend fun rateVideo(accessToken: String, videoId: String, rating: VideoRating) =
-        withContext(Dispatchers.IO) {
-            require(videoId.isNotBlank()) { "Video ID is required" }
-            postJson(
-                "videos/rate",
-                accessToken,
-                mapOf("id" to videoId, "rating" to rating.apiValue),
-                JSONObject(),
-            )
-        }
+    suspend fun rateVideo(
+        accessToken: String,
+        videoId: String,
+        rating: VideoRating,
+    ) = withContext(Dispatchers.IO) {
+        require(videoId.isNotBlank()) { "Video ID is required" }
+        postJson(
+            "videos/rate",
+            accessToken,
+            mapOf("id" to videoId, "rating" to rating.apiValue),
+            JSONObject(),
+        )
+    }
 
     /** Subscribe to a channel. Returns the created subscription resource ID. */
-    suspend fun subscribeToChannel(accessToken: String, channelId: String): String =
+    suspend fun subscribeToChannel(
+        accessToken: String,
+        channelId: String,
+    ): String =
         withContext(Dispatchers.IO) {
             require(channelId.isNotBlank()) { "Channel ID is required" }
             val body =
@@ -283,44 +296,50 @@ class YouTubeAccountDataSource(
         }
 
     /** Remove a subscription using the subscription resource ID returned by subscriptions.list. */
-    suspend fun unsubscribe(accessToken: String, subscriptionId: String) =
-        withContext(Dispatchers.IO) {
-            require(subscriptionId.isNotBlank()) { "Subscription ID is required" }
-            deleteJson("subscriptions", accessToken, mapOf("id" to subscriptionId))
-        }
+    suspend fun unsubscribe(
+        accessToken: String,
+        subscriptionId: String,
+    ) = withContext(Dispatchers.IO) {
+        require(subscriptionId.isNotBlank()) { "Subscription ID is required" }
+        deleteJson("subscriptions", accessToken, mapOf("id" to subscriptionId))
+    }
 
     /** Add a video to one of the user's editable playlists. */
-    suspend fun addVideoToPlaylist(accessToken: String, playlistId: String, videoId: String) =
-        withContext(Dispatchers.IO) {
-            require(playlistId.isNotBlank() && videoId.isNotBlank()) {
-                "Playlist and video IDs are required"
-            }
-            val body =
-                JSONObject().put(
-                    "snippet",
-                    JSONObject()
-                        .put("playlistId", playlistId)
-                        .put(
-                            "resourceId",
-                            JSONObject().put("kind", "youtube#video").put("videoId", videoId),
-                        ),
-                )
-            postJson("playlistItems", accessToken, mapOf("part" to "snippet"), body)
+    suspend fun addVideoToPlaylist(
+        accessToken: String,
+        playlistId: String,
+        videoId: String,
+    ) = withContext(Dispatchers.IO) {
+        require(playlistId.isNotBlank() && videoId.isNotBlank()) {
+            "Playlist and video IDs are required"
         }
+        val body =
+            JSONObject().put(
+                "snippet",
+                JSONObject()
+                    .put("playlistId", playlistId)
+                    .put(
+                        "resourceId",
+                        JSONObject().put("kind", "youtube#video").put("videoId", videoId),
+                    ),
+            )
+        postJson("playlistItems", accessToken, mapOf("part" to "snippet"), body)
+    }
 
     /** Remove a video from a playlist using its playlist-item resource ID. */
-    suspend fun removeVideoFromPlaylist(accessToken: String, playlistItemId: String) =
-        withContext(Dispatchers.IO) {
-            require(playlistItemId.isNotBlank()) { "Playlist item ID is required" }
-            deleteJson("playlistItems", accessToken, mapOf("id" to playlistItemId))
-        }
+    suspend fun removeVideoFromPlaylist(
+        accessToken: String,
+        playlistItemId: String,
+    ) = withContext(Dispatchers.IO) {
+        require(playlistItemId.isNotBlank()) { "Playlist item ID is required" }
+        deleteJson("playlistItems", accessToken, mapOf("id" to playlistItemId))
+    }
 
     private fun getJson(
         endpoint: String,
         accessToken: String,
         parameters: Map<String, String>,
-    ): JSONObject =
-        executeJson("GET", endpoint, accessToken, parameters, null)
+    ): JSONObject = executeJson("GET", endpoint, accessToken, parameters, null)
 
     private fun postJson(
         endpoint: String,
@@ -355,7 +374,8 @@ class YouTubeAccountDataSource(
                 else -> "{}".toRequestBody(JSON_MEDIA_TYPE)
             }
         val request =
-            Request.Builder()
+            Request
+                .Builder()
                 .url(url)
                 .header("Authorization", "Bearer $accessToken")
                 .header("Accept", "application/json")
@@ -367,8 +387,7 @@ class YouTubeAccountDataSource(
                 val message =
                     runCatching {
                         JSONObject(responseText).optJSONObject("error")?.optString("message")
-                    }
-                        .getOrNull()
+                    }.getOrNull()
                         ?.takeIf(String::isNotBlank)
                         ?: "YouTube API request failed (${response.code})"
                 throw IOException(message)
@@ -383,7 +402,8 @@ class YouTubeAccountDataSource(
         private const val API_BASE = "https://www.googleapis.com/youtube/v3"
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         private val defaultClient =
-            OkHttpClient.Builder()
+            OkHttpClient
+                .Builder()
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
                 .callTimeout(30, TimeUnit.SECONDS)
@@ -445,7 +465,9 @@ data class YouTubeAccountComment(
     val publishedAt: String,
 )
 
-enum class VideoRating(val apiValue: String) {
+enum class VideoRating(
+    val apiValue: String,
+) {
     LIKE("like"),
     DISLIKE("dislike"),
     NONE("none"),
