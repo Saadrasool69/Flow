@@ -53,8 +53,8 @@ import io.github.aedev.flow.ui.screens.settings.wellbeing.TimesUpScreen
 import io.github.aedev.flow.ui.screens.shorts.ShortsScreen
 import io.github.aedev.flow.ui.screens.subscriptions.SubscriptionsScreen
 import io.github.aedev.flow.ui.screens.update.UPDATE_ROUTE
-import io.github.aedev.flow.ui.screens.youtubeaccount.YouTubeAccountScreen
 import io.github.aedev.flow.ui.screens.update.UpdateScreen
+import io.github.aedev.flow.ui.screens.youtubeaccount.YouTubeAccountScreen
 import kotlinx.coroutines.flow.first
 
 @UnstableApi
