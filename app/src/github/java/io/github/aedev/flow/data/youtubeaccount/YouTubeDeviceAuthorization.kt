@@ -178,6 +178,6 @@ class YouTubeDeviceAuthorization(
         private const val DEVICE_CODE_URL = "https://oauth2.googleapis.com/device/code"
         private const val TOKEN_URL = "https://oauth2.googleapis.com/token"
         private const val DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
-        const val YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube"
+        const val YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube openid email profile"
     }
 }
