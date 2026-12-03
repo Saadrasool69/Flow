@@ -99,8 +99,9 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
             if (result.resultCode == Activity.RESULT_OK) {
                 try {
                     val data: Intent = result.data ?: throw IllegalStateException("Authorization returned no result")
-                    val authResult = authorization?.authorizationResultFromIntent(data)
-                        ?: throw IllegalStateException("Google authorization is unavailable")
+                    val authResult =
+                        authorization?.authorizationResultFromIntent(data)
+                            ?: throw IllegalStateException("Google authorization is unavailable")
                     handleAuthorizationResult(authResult)
                 } catch (failure: Exception) {
                     error = failure.message ?: "Google authorization failed"
@@ -118,7 +119,8 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
         }
         loading = true
         error = null
-        client.requestAuthorization()
+        client
+            .requestAuthorization()
             .addOnSuccessListener { result ->
                 if (result.hasResolution()) {
                     val pendingIntent = result.pendingIntent
