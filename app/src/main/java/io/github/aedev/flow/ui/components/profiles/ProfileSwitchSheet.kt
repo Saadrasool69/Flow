@@ -159,7 +159,7 @@ internal fun ProfileSwitchSheet(
                     QuickActionRow("profiles.youtube_account") { shape ->
                         FlowNavRow(
                             title = "YouTube account",
-                            supportingText = "Connect Google to view subscriptions and playlists",
+                            supportingText = "Connect Google to import your YouTube subscriptions",
                             onClick = {
                                 sheet.close()
                                 onOpenYouTubeAccount()

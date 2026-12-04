@@ -87,14 +87,15 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                 loading = true
                 error = null
                 try {
-                    if (generation != accountLoadGeneration || !deviceAuth.hasStoredRefreshToken()) {
+                    if (!deviceAuth.hasStoredRefreshToken()) {
                         if (generation == accountLoadGeneration) clearAccountData()
                         return@launch
                     }
+                    if (generation != accountLoadGeneration) return@launch
                     YouTube.oauthAccessToken = token
                     YouTube.useLoginForBrowse = true
 
-                    identity =
+                    val loadedIdentity =
                         try {
                             api.getGoogleIdentity(token)
                         } catch (cancelled: CancellationException) {
@@ -103,9 +104,11 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                             null
                         }
                     if (generation != accountLoadGeneration) return@launch
+                    identity = loadedIdentity
 
-                    channel = api.getMyChannel(token)
+                    val loadedChannel = api.getMyChannel(token)
                     if (generation != accountLoadGeneration) return@launch
+                    channel = loadedChannel
 
                     val all = mutableListOf<YouTubeAccountSubscription>()
                     var pageToken: String? = null
@@ -215,13 +218,15 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
             val token = deviceAuth.refreshAccessToken()
             if (token != null) {
                 loadAccountData(token.accessToken)
-            } else {
+            } else if (deviceCode == null) {
                 clearAccountData()
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            error = failure.message ?: "Unable to restore the YouTube account session"
+            if (deviceCode == null) {
+                error = failure.message ?: "Unable to restore the YouTube account session"
+            }
         }
     }
 
