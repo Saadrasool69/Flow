@@ -238,15 +238,18 @@ class InnerTube {
             append("Referer", referer)
             visitorData?.let { append("X-Goog-Visitor-Id", it) }
             if (setLogin && client.loginSupported) {
-                oauthAccessToken?.takeIf(String::isNotBlank)?.let { token ->
-                    append("Authorization", "Bearer $token")
-                }
-                cookie?.let { cookie ->
-                    append("cookie", cookie)
-                    if (oauthAccessToken.isNullOrBlank() && "SAPISID" in cookieMap) {
-                        val currentTime = System.currentTimeMillis() / 1000
-                        val sapisidHash = sha1("$currentTime ${cookieMap["SAPISID"]} $origin")
-                        append("Authorization", "SAPISIDHASH ${currentTime}_$sapisidHash")
+                val bearerToken = oauthAccessToken?.takeIf { useLoginForBrowse && it.isNotBlank() }
+                if (bearerToken != null) {
+                    // Do not combine a device-authorized Google account with a different cookie session.
+                    append(HttpHeaders.Authorization, "Bearer $bearerToken")
+                } else {
+                    cookie?.let { cookie ->
+                        append(HttpHeaders.Cookie, cookie)
+                        if ("SAPISID" in cookieMap) {
+                            val currentTime = System.currentTimeMillis() / 1000
+                            val sapisidHash = sha1("$currentTime ${cookieMap["SAPISID"]} $origin")
+                            append(HttpHeaders.Authorization, "SAPISIDHASH ${currentTime}_$sapisidHash")
+                        }
                     }
                 }
             }
