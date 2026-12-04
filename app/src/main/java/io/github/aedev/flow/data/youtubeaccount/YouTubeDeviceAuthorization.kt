@@ -9,6 +9,7 @@ import io.github.aedev.flow.BuildConfig
 import io.github.aedev.flow.data.profile.ActiveProfile
 import io.github.aedev.flow.data.profile.ProfileFiles
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
@@ -54,6 +55,9 @@ class YouTubeDeviceAuthorization(
     )
 
     fun isConfigured(): Boolean = BuildConfig.YOUTUBE_TV_CLIENT_ID.isNotBlank() && BuildConfig.YOUTUBE_TV_CLIENT_SECRET.isNotBlank()
+
+    suspend fun hasStoredRefreshToken(): Boolean =
+        withContext(Dispatchers.IO) { !loadRefreshToken().isNullOrBlank() }
 
     suspend fun requestDeviceCode(): DeviceCode =
         withContext(Dispatchers.IO) {
@@ -139,8 +143,8 @@ class YouTubeDeviceAuthorization(
             val response = postFormAllowOAuthErrors(TOKEN_URL, form)
             when (val error = response.optString("error")) {
                 "invalid_grant" -> {
-                    preferences.edit().remove(TOKEN_KEY).apply()
-                    throw IOException("Your Google session expired or was revoked. Please connect your account again.")
+                    clearStoredRefreshToken()
+                    return@withContext null
                 }
 
                 "" -> {
@@ -161,22 +165,25 @@ class YouTubeDeviceAuthorization(
         }
 
     suspend fun disconnect() =
-        withContext(Dispatchers.IO) {
+        withContext(NonCancellable + Dispatchers.IO) {
             val refresh = loadRefreshToken()
             if (!refresh.isNullOrBlank()) {
                 runCatching {
                     postForm("https://oauth2.googleapis.com/revoke", mapOf("token" to refresh))
                 }
             }
-            preferences.edit().remove(TOKEN_KEY).apply()
-            runCatching {
-                KeyStore.getInstance("AndroidKeyStore").apply {
-                    load(null)
-                    deleteEntry(keyAlias)
-                }
-            }
-            Unit
+            clearStoredRefreshToken()
         }
+
+    private fun clearStoredRefreshToken() {
+        preferences.edit().remove(TOKEN_KEY).apply()
+        runCatching {
+            KeyStore.getInstance(ANDROID_KEY_STORE).apply {
+                load(null)
+                deleteEntry(keyAlias)
+            }
+        }
+    }
 
     private fun saveRefreshToken(token: String) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -194,13 +201,7 @@ class YouTubeDeviceAuthorization(
             cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, payload.copyOfRange(0, 12)))
             String(cipher.doFinal(payload.copyOfRange(12, payload.size)), Charsets.UTF_8)
         }.getOrElse {
-            preferences.edit().remove(TOKEN_KEY).apply()
-            runCatching {
-                KeyStore.getInstance("AndroidKeyStore").apply {
-                    load(null)
-                    deleteEntry(keyAlias)
-                }
-            }
+            clearStoredRefreshToken()
             null
         }
     }
@@ -227,7 +228,13 @@ class YouTubeDeviceAuthorization(
         val response = postFormAllowOAuthErrors(url, values)
         val error = response.optString("error").ifBlank { response.optString("error_code") }
         if (error.isNotBlank()) {
-            throw IOException(response.optString("error_description").ifBlank { error })
+            val message =
+                if (error == "rate_limit_exceeded") {
+                    "Google is rate-limiting sign-in requests. Wait a few minutes before trying again."
+                } else {
+                    response.optString("error_description").ifBlank { error }
+                }
+            throw IOException(message)
         }
         return response
     }

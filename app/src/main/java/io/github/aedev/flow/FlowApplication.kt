@@ -182,22 +182,31 @@ class FlowApplication :
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             val deviceAuthorization = YouTubeDeviceAuthorization(this@FlowApplication)
             if (!deviceAuthorization.isConfigured()) return@launch
-            try {
-                val initialToken = deviceAuthorization.refreshAccessToken() ?: return@launch
-                YouTube.oauthAccessToken = initialToken.accessToken
-                YouTube.useLoginForBrowse = true
-                while (true) {
-                    delay(45L * 60L * 1000L)
-                    val refreshed = deviceAuthorization.refreshAccessToken() ?: break
+
+            var nextRefreshDelayMs = 0L
+            while (true) {
+                if (nextRefreshDelayMs > 0L) delay(nextRefreshDelayMs)
+                try {
+                    val refreshed = deviceAuthorization.refreshAccessToken()
+                    if (refreshed == null) {
+                        YouTube.oauthAccessToken = null
+                        YouTube.useLoginForBrowse = false
+                        break
+                    }
                     YouTube.oauthAccessToken = refreshed.accessToken
                     YouTube.useLoginForBrowse = true
+                    if (!deviceAuthorization.hasStoredRefreshToken()) {
+                        YouTube.oauthAccessToken = null
+                        YouTube.useLoginForBrowse = false
+                        break
+                    }
+                    nextRefreshDelayMs = 45L * 60L * 1000L
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    Log.w(TAG, "YouTube account session refresh failed; retrying: ${failure.message}")
+                    nextRefreshDelayMs = 5L * 60L * 1000L
                 }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                YouTube.oauthAccessToken = null
-                YouTube.useLoginForBrowse = false
-                Log.w(TAG, "YouTube account session refresh failed: ${failure.message}")
             }
         }
 

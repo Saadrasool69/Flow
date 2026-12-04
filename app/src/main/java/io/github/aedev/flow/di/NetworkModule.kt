@@ -86,8 +86,7 @@ object NetworkModule {
      * The client Coil fetches images with. Coil keeps its own disk cache, so this one has no HTTP
      * cache, which would store every image a second time. It has its own dispatcher, so a screen of
      * thumbnails is not queued five at a time behind API calls; i.ytimg speaks HTTP/2, which
-     * carries the extra requests on one connection. The connection pool, proxy and request log stay
-     * shared with the main client.
+     * carries the extra requests on one connection. The connection pool and proxy stay shared with the main client.
      */
     @Provides
     @Singleton

@@ -33,3 +33,8 @@ The workflow passes them into GitHub debug/nightly and release APK builds. Never
 Flow displays Google's user code and verification URL, polls at Google's returned interval, handles `authorization_pending`, `slow_down`, denial and expiry, then encrypts the refresh token using an Android Keystore AES-GCM key. The access token remains in memory. Disconnect attempts token revocation and clears the local token.
 
 After authorization, Flow imports the account's subscriptions into its existing subscription repository and refreshes its existing channel-upload feed. The existing subscribed-channel Shorts loader already reads from that repository, so it can use the imported account subscriptions without replacing the Shorts engine or player.
+
+## Google platform constraints
+
+- Google's device authorization flow is officially intended for TVs and devices with limited input or no browser. Flow is a phone app, so Google may reject or restrict this client type for the app's use case. Validate the real sign-in with the separate TV client before relying on it; the compliant fallback for a phone app is Android OAuth authorization code with PKCE.
+- If the OAuth consent screen is External and remains in Testing, Google refresh tokens for YouTube scopes expire after seven days. Long-lived sign-in requires publishing the consent screen to Production and completing any required Google verification for the YouTube scope.

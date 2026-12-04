@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -41,6 +43,7 @@ import io.github.aedev.flow.data.youtubeaccount.YouTubeGoogleIdentity
 import io.github.aedev.flow.innertube.YouTube
 import io.github.aedev.flow.ui.components.layout.topbar.FlowTopBar
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 @Composable
@@ -55,60 +58,94 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
     var accessToken by remember { mutableStateOf("") }
     var deviceCode by remember { mutableStateOf<YouTubeDeviceAuthorization.DeviceCode?>(null) }
     var loading by remember { mutableStateOf(false) }
+    var accountLoadJob by remember { mutableStateOf<Job?>(null) }
+    var accountLoadGeneration by remember { mutableStateOf(0L) }
     var error by remember { mutableStateOf<String?>(null) }
 
     fun clearAccountData() {
+        accountLoadGeneration += 1
+        accountLoadJob?.cancel()
+        accountLoadJob = null
         YouTube.oauthAccessToken = null
         YouTube.useLoginForBrowse = false
         identity = null
         channel = null
         subscriptions = emptyList()
         accessToken = ""
+        deviceCode = null
+        loading = false
+        error = null
     }
 
     fun loadAccountData(token: String) {
         if (accessToken != token) clearAccountData()
+        accountLoadJob?.cancel()
+        val generation = ++accountLoadGeneration
         accessToken = token
-        // Use the OAuth bearer on login-enabled InnerTube requests, as NewTube/SmartTube do.
-        // Keep it separate from browser cookies and Flow's existing cookie-auth path.
-        YouTube.oauthAccessToken = token
-        YouTube.useLoginForBrowse = true
-        scope.launch {
-            loading = true
-            error = null
-            try {
-                identity = runCatching { api.getGoogleIdentity(token) }.getOrNull()
-                channel = api.getMyChannel(token)
-                val all = mutableListOf<YouTubeAccountSubscription>()
-                var pageToken: String? = null
-                do {
-                    val page = api.getMySubscriptions(token, pageToken)
-                    all += page.items
-                    pageToken = page.nextPageToken
-                } while (pageToken != null)
-                val importedSubscriptions = all.distinctBy { it.channelId }
-                subscriptions = importedSubscriptions
+        accountLoadJob =
+            scope.launch {
+                loading = true
+                error = null
+                try {
+                    if (generation != accountLoadGeneration || !deviceAuth.hasStoredRefreshToken()) {
+                        if (generation == accountLoadGeneration) clearAccountData()
+                        return@launch
+                    }
+                    YouTube.oauthAccessToken = token
+                    YouTube.useLoginForBrowse = true
 
-                // Import into Flow's existing subscription store so Home and Subscriptions keep
-                // their native feed, channel filters, playback and caching behavior.
-                SubscriptionRepository.getInstance(context).subscribeAll(
-                    importedSubscriptions.map { item ->
-                        ChannelSubscription(
-                            channelId = item.channelId,
-                            channelName = item.title,
-                            channelThumbnail = item.thumbnailUrl.orEmpty(),
-                        )
-                    },
-                )
-                refreshSubscriptionsAtStartup(context)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                error = failure.message ?: "Unable to load YouTube account data"
-            } finally {
-                loading = false
+                    identity =
+                        try {
+                            api.getGoogleIdentity(token)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            null
+                        }
+                    if (generation != accountLoadGeneration) return@launch
+
+                    channel = api.getMyChannel(token)
+                    if (generation != accountLoadGeneration) return@launch
+
+                    val all = mutableListOf<YouTubeAccountSubscription>()
+                    var pageToken: String? = null
+                    do {
+                        val page = api.getMySubscriptions(token, pageToken)
+                        if (generation != accountLoadGeneration) return@launch
+                        all += page.items
+                        pageToken = page.nextPageToken
+                    } while (pageToken != null)
+
+                    val importedSubscriptions = all.distinctBy { it.channelId }
+                    if (generation != accountLoadGeneration) return@launch
+                    subscriptions = importedSubscriptions
+
+                    // Import into Flow's existing subscription store so Home and Subscriptions keep
+                    // their native feed, channel filters, playback and caching behavior.
+                    SubscriptionRepository.getInstance(context).subscribeAll(
+                        importedSubscriptions.map { item ->
+                            ChannelSubscription(
+                                channelId = item.channelId,
+                                channelName = item.title,
+                                channelThumbnail = item.thumbnailUrl.orEmpty(),
+                            )
+                        },
+                    )
+                    if (generation != accountLoadGeneration) return@launch
+                    refreshSubscriptionsAtStartup(context)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    if (generation == accountLoadGeneration) {
+                        error = failure.message ?: "Unable to load YouTube account data"
+                    }
+                } finally {
+                    if (generation == accountLoadGeneration) {
+                        loading = false
+                        accountLoadJob = null
+                    }
+                }
             }
-        }
     }
 
     fun connectGoogleAccount() {
@@ -137,14 +174,14 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
     }
 
     fun disconnectGoogleAccount() {
+        clearAccountData()
+        loading = true
         scope.launch {
-            loading = true
             try {
                 deviceAuth.disconnect()
                 clearAccountData()
-                subscriptions = emptyList()
-                deviceCode = null
-                error = null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (failure: Exception) {
                 error = failure.message ?: "Unable to disconnect Google account"
             } finally {
@@ -176,7 +213,13 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
         if (!deviceAuth.isConfigured()) return@LaunchedEffect
         try {
             val token = deviceAuth.refreshAccessToken()
-            if (token != null) loadAccountData(token.accessToken)
+            if (token != null) {
+                loadAccountData(token.accessToken)
+            } else {
+                clearAccountData()
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (failure: Exception) {
             error = failure.message ?: "Unable to restore the YouTube account session"
         }
@@ -214,9 +257,22 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                     Spacer(Modifier.height(12.dp))
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Enter this code on your phone or computer", style = MaterialTheme.typography.titleSmall)
-                            Text(code.userCode, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-                            Text(code.verificationUrl, style = MaterialTheme.typography.bodyMedium)
+                            Text("Enter this code on the Google verification page", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                code.userCode,
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                maxLines = 1,
+                                softWrap = false,
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                code.verificationUrl,
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                maxLines = 1,
+                                softWrap = false,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
                             OutlinedButton(
                                 onClick = {
                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
