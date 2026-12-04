@@ -191,14 +191,16 @@ class FlowApplication :
                     if (refreshed == null) {
                         YouTube.oauthAccessToken = null
                         YouTube.useLoginForBrowse = false
-                        break
+                        nextRefreshDelayMs = 5L * 60L * 1000L
+                        continue
                     }
                     YouTube.oauthAccessToken = refreshed.accessToken
                     YouTube.useLoginForBrowse = true
                     if (!deviceAuthorization.hasStoredRefreshToken()) {
                         YouTube.oauthAccessToken = null
                         YouTube.useLoginForBrowse = false
-                        break
+                        nextRefreshDelayMs = 5L * 60L * 1000L
+                        continue
                     }
                     nextRefreshDelayMs = 45L * 60L * 1000L
                 } catch (cancelled: CancellationException) {
