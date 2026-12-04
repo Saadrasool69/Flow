@@ -88,8 +88,6 @@ class YouTubeRepository
                 fetch = { videoId -> YouTube.watchNextJson(videoId, watchPlaylistFor.remove(videoId)).getOrNull() },
             )
 
-        fun watchCacheEntries(): Int = watchResponses.size()
-
         fun limitWatchCache(entries: Int) = watchResponses.resize(entries)
 
         fun trimWatchCache(keepVideoId: String?) = watchResponses.retainOnly(keepVideoId)

@@ -11,13 +11,6 @@ import android.content.Context
  * The app keeps Android's default uncaught-exception handling and its on-demand diagnostics.
  */
 object FlowCrashHandler {
-    /**
-     * Kept for source compatibility. No memory snapshot callback is retained.
-     */
-    var holdingsReader: (() -> String)?
-        get() = null
-        set(value) {}
-
     /** Custom crash collection is intentionally not installed. */
     fun install(context: Context) = Unit
 

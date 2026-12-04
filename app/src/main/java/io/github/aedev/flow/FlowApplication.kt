@@ -37,7 +37,6 @@ import io.github.aedev.flow.notification.BreakReminderTimer
 import io.github.aedev.flow.notification.DailyLimitGuard
 import io.github.aedev.flow.notification.NotificationHelper
 import io.github.aedev.flow.platform.memory.DeviceTier
-import io.github.aedev.flow.platform.memory.HeapSampler
 import io.github.aedev.flow.player.GlobalPlayerState
 import io.github.aedev.flow.player.PlaybackShutdown
 import io.github.aedev.flow.player.SleepTimerManager
@@ -131,9 +130,6 @@ class FlowApplication :
     lateinit var playlistDownloadFollower: PlaylistDownloadFollower
 
     @Inject
-    lateinit var heapSampler: HeapSampler
-
-    @Inject
     lateinit var deviceTier: DeviceTier
 
     @Inject
@@ -179,7 +175,6 @@ class FlowApplication :
         getSharedPreferences("flow_crash_prefs", Context.MODE_PRIVATE).edit().clear().apply()
         filesDir.resolve("flow_crashes.log").delete()
         filesDir.resolve("flow_crashes.log.old").delete()
-        heapSampler.install()
         YouTube.limitResponsesInFlight(InnerTubeBodyGate.permitsFor(deviceTier.isSmallHeap))
 
         // Restore the NewTube-style Google account session before the first signed-in feed request.
