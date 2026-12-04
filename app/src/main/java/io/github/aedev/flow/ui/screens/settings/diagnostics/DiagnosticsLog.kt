@@ -37,14 +37,6 @@ internal fun logcatLevel(line: String): LogLevel =
         else -> LogLevel.QUIET
     }
 
-/** Crash reports are plain stack traces between "=" rules, so the level comes from the text. */
-internal fun crashLevel(line: String): LogLevel =
-    when {
-        line.startsWith("=") -> LogLevel.HEADING
-        "Exception" in line || "CRASH" in line -> LogLevel.ERROR
-        else -> LogLevel.INFO
-    }
-
 internal fun parseLog(
     text: String?,
     level: (String) -> LogLevel,

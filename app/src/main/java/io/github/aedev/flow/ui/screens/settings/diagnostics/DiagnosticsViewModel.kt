@@ -40,9 +40,7 @@ class DiagnosticsViewModel
         val device: DeviceInfo by lazy { FlowDiagnostics.deviceInfo(context) }
 
         private val _session = MutableStateFlow<LogState>(LogState.Loading)
-        private val _crashes = MutableStateFlow<LogState>(LogState.Loading)
         val session: StateFlow<LogState> = _session.asStateFlow()
-        val crashes: StateFlow<LogState> = _crashes.asStateFlow()
 
         private var sessionText = ""
 
@@ -56,7 +54,6 @@ class DiagnosticsViewModel
             viewModelScope.launch(Dispatchers.IO) {
                 sessionText = FlowDiagnostics.readSessionLogs()
                 _session.value = parseLog(sessionText, ::logcatLevel)
-                _crashes.value = parseLog(FlowDiagnostics.crashLogsOrNull(context), ::crashLevel)
             }
         }
 
@@ -78,12 +75,6 @@ class DiagnosticsViewModel
 
         suspend fun report(): String =
             withContext(Dispatchers.IO) { FlowDiagnostics.buildFullReport(context, sessionText, playbackErrors.recent()) }
-
-        fun clearCrashes() =
-            write {
-                withContext(Dispatchers.IO) { FlowDiagnostics.clearCrashLogs(context) }
-                _crashes.value = LogState.Empty
-            }
 
         suspend fun resetSession() = resetYouTubeSession()
 

@@ -47,14 +47,12 @@ import io.github.aedev.flow.ui.components.shared.ProvideChannelGroupLabels
 import io.github.aedev.flow.ui.components.shared.ProvideChannelOrganizer
 import io.github.aedev.flow.ui.components.shared.ProvideDateDisplaySettings
 import io.github.aedev.flow.ui.components.shared.card.ProvideVideoCardState
-import io.github.aedev.flow.ui.screens.crash.CrashReportScreen
 import io.github.aedev.flow.ui.screens.playon.LocalPlayOn
 import io.github.aedev.flow.ui.screens.playon.PlayOnViewModel
 import io.github.aedev.flow.ui.theme.FlowFontFamily
 import io.github.aedev.flow.ui.tv.FlowTvApp
 import io.github.aedev.flow.ui.tv.screens.TvProfileGate
 import io.github.aedev.flow.ui.utils.ProvideWindowSizeClass
-import io.github.aedev.flow.utils.FlowCrashHandler
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -95,31 +93,6 @@ internal fun FlowRoot(
         }
     val appUiRoot = appUiMode.resolve(deviceFormFactor)
     SideEffect { onUiRoot(appUiRoot) }
-
-    // Check for a crash that happened last session.
-    // If found, show the CrashReportScreen instead of the normal UI. It is cleared as soon
-    // as it is read, so leaving the screen any way shows it once, not on every launch.
-    var pendingCrashLog by remember {
-        mutableStateOf(
-            FlowCrashHandler.getLastCrash(applicationContext)?.also {
-                FlowCrashHandler.clearLastCrash(applicationContext)
-            },
-        )
-    }
-
-    if (pendingCrashLog != null) {
-        SideEffect { splashController.contentReady = true }
-        FlowTheme(theme.copy(fontFamily = FlowFontFamily)) {
-            Box(Modifier.fillMaxSize()) {
-                CrashReportScreen(
-                    report = pendingCrashLog!!,
-                    onContinue = { pendingCrashLog = null },
-                )
-                if (locked) AppLockScreen(appLock)
-            }
-        }
-        return
-    }
 
     // Initialize Flow Neuro Engine
     LaunchedEffect(Unit) {

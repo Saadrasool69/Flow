@@ -18,9 +18,8 @@ internal fun withoutDriverNoise(logs: String): String = logs.lineSequence().filt
 /**
  * On-demand diagnostics helper.
  *
- * Reads logcat output for the current process (no special permissions required —
- * apps may always read their own PID's logs since API 18) and surfaces crash
- * reports that FlowCrashHandler persisted to disk.
+ * Reads logcat output for the current process and Android's system-provided process-exit
+ * metadata. Flow does not collect custom crash reports or persist crash breadcrumbs.
  */
 object FlowDiagnostics {
     private const val TAG = "FlowDiagnostics"
@@ -57,17 +56,8 @@ object FlowDiagnostics {
         }
 
     /**
-     * Returns crash reports written to disk by [FlowCrashHandler].
-     * Call on any thread — file I/O is minimal (single small text file).
-     */
-    fun getCrashLogs(context: Context): String = FlowCrashHandler.getCrashLogs(context)
-
-    /** Deletes the on-disk crash log file. */
-    fun clearCrashLogs(context: Context) = FlowCrashHandler.clearCrashLogs(context)
-
-    /**
-     * Assembles a single shareable text report containing device metadata,
-     * session logs, and any persisted crash reports.
+     * Assembles a shareable report containing device metadata, session logs,
+     * optional playback errors, and Android process-exit metadata.
      */
     fun buildFullReport(
         context: Context,
@@ -101,14 +91,6 @@ object FlowDiagnostics {
                 appendLine("=".repeat(60))
                 appendLine(exits)
             }
-            val crashes = crashLogsOrNull(context)
-            if (crashes != null) {
-                appendLine()
-                appendLine("=".repeat(60))
-                appendLine("CRASH REPORTS  (persisted across sessions)")
-                appendLine("=".repeat(60))
-                appendLine(crashes)
-            }
         }
 
     /** How the app's last processes ended, or null below Android 11 or when the system kept none. */
@@ -124,9 +106,6 @@ object FlowDiagnostics {
         if (exits.isEmpty()) return null
         return exits.joinToString("\n") { ExitReasonText.line(it.reason, it.timestamp, it.importance, it.description) }
     }
-
-    /** Persisted crash reports, or null when there are none. */
-    fun crashLogsOrNull(context: Context): String? = getCrashLogs(context).takeUnless { it.isBlank() || it.trim() == NO_CRASH_LOGS }
 
     fun deviceInfo(context: Context): DeviceInfo {
         val packageInfo = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
@@ -153,7 +132,6 @@ object FlowDiagnostics {
             }.trimEnd()
         }
 
-    private const val NO_CRASH_LOGS = "No crash logs"
 }
 
 /** The device and build a diagnostics report describes. */

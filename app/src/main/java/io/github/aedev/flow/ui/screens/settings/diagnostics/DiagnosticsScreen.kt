@@ -8,17 +8,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Android
-import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.FiberManualRecord
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -48,23 +45,19 @@ import io.github.aedev.flow.ui.components.settings.info
 import io.github.aedev.flow.ui.components.settings.nav
 import io.github.aedev.flow.ui.components.settings.switch
 import io.github.aedev.flow.ui.components.shared.FlowAlertDialog
-import io.github.aedev.flow.ui.components.shared.FlowConnectedToggleGroup
 import io.github.aedev.flow.ui.components.shared.FlowEmptyState
 import io.github.aedev.flow.ui.components.shared.FlowLoadingIndicator
-import io.github.aedev.flow.ui.components.shared.FlowToggleOption
 import io.github.aedev.flow.ui.screens.settings.index.DiagnosticsIndex
 import io.github.aedev.flow.ui.utils.rememberDocumentPickerAvailable
 import io.github.aedev.flow.utils.copyPlainText
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-private enum class DiagnosticsTab { SESSION, CRASHES }
-
-private enum class DiagnosticsDialog { CLEAR_CRASHES, RESET_SESSION }
+private enum class DiagnosticsDialog { RESET_SESSION }
 
 private val StateHeight = 200.dp
 
-/** The device, a shareable report, the session's warnings and errors, and saved crash reports. */
+/** Device information, an on-demand report, session logs, and profile diagnostics. */
 @Composable
 internal fun DiagnosticsScreen(
     onBack: (() -> Unit)?,
@@ -76,12 +69,10 @@ internal fun DiagnosticsScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val session by viewModel.session.collectAsStateWithLifecycle()
-    val crashes by viewModel.crashes.collectAsStateWithLifecycle()
     val snapshotCount by viewModel.snapshotCount.collectAsStateWithLifecycle()
     val profileState by viewModel.profileState.collectAsStateWithLifecycle()
     var profileToDelete by remember { mutableStateOf<Profile?>(null) }
     val newProfileName = stringResource(R.string.diagnostics_profile_new_name, (profileState?.profiles?.size ?: 0) + 1)
-    var tab by rememberSaveable { mutableStateOf(DiagnosticsTab.SESSION) }
     var dialog by rememberSaveable { mutableStateOf<DiagnosticsDialog?>(null) }
 
     val device = viewModel.device
@@ -102,11 +93,6 @@ internal fun DiagnosticsScreen(
                 }
             }
         }
-    val tabs =
-        listOf(
-            FlowToggleOption(DiagnosticsTab.SESSION, stringResource(R.string.diagnostics_tab_session), Icons.Outlined.BugReport),
-            FlowToggleOption(DiagnosticsTab.CRASHES, stringResource(R.string.diagnostics_tab_crashes), Icons.Outlined.Warning),
-        )
 
     SettingsPage(
         title = stringResource(R.string.diagnostics_title),
@@ -172,42 +158,10 @@ internal fun DiagnosticsScreen(
                 onDelete = { profileToDelete = it },
             )
         }
-        item("diagnostics.tabs") {
-            FlowConnectedToggleGroup(options = tabs, selected = tab, onSelected = { tab = it })
-        }
-        when (tab) {
-            DiagnosticsTab.SESSION -> {
-                logSection("diagnostics.session", session, R.string.diagnostics_no_session_logs)
-            }
-
-            DiagnosticsTab.CRASHES -> {
-                if (crashes is LogState.Lines) {
-                    group(key = "diagnostics.crash_actions") {
-                        nav(
-                            DiagnosticsIndex.clearCrashes,
-                            icon = Icons.Outlined.DeleteForever,
-                            showChevron = false,
-                            onClick = { dialog = DiagnosticsDialog.CLEAR_CRASHES },
-                        )
-                    }
-                }
-                logSection("diagnostics.crashes", crashes, R.string.diagnostics_no_crashes)
-            }
-        }
+        logSection("diagnostics.session", session, R.string.diagnostics_no_session_logs)
     }
 
     when (dialog) {
-        DiagnosticsDialog.CLEAR_CRASHES -> {
-            DiagnosticsConfirmDialog(
-                title = stringResource(R.string.diagnostics_clear_confirm_title),
-                body = stringResource(R.string.diagnostics_clear_confirm_body),
-                confirm = stringResource(R.string.clear),
-                destructive = true,
-                onConfirm = viewModel::clearCrashes,
-                onDismiss = { dialog = null },
-            )
-        }
-
         DiagnosticsDialog.RESET_SESSION -> {
             val doneMessage = stringResource(R.string.diagnostics_reset_session_done)
             DiagnosticsConfirmDialog(
