@@ -131,7 +131,6 @@ object FlowDiagnostics {
                 appendLine("App version  : ${info.versionName?.let { "$it (${info.versionCode})" } ?: "unknown"}")
             }.trimEnd()
         }
-
 }
 
 /** The device and build a diagnostics report describes. */
