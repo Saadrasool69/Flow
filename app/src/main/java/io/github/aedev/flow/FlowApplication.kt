@@ -48,7 +48,6 @@ import io.github.aedev.flow.sync2.service.LinkedProfiles
 import io.github.aedev.flow.sync2.service.LinkedSync
 import io.github.aedev.flow.sync2.service.syncAtStart
 import io.github.aedev.flow.ui.screens.home.HomeFeedLanguageReset
-import io.github.aedev.flow.utils.ActivityCreationBreadcrumbs
 import io.github.aedev.flow.utils.AppLanguageManager
 import io.github.aedev.flow.utils.NetworkState
 import io.github.aedev.flow.utils.PerformanceDispatcher
@@ -180,7 +179,6 @@ class FlowApplication :
         getSharedPreferences("flow_crash_prefs", Context.MODE_PRIVATE).edit().clear().apply()
         filesDir.resolve("flow_crashes.log").delete()
         filesDir.resolve("flow_crashes.log.old").delete()
-        registerActivityLifecycleCallbacks(ActivityCreationBreadcrumbs())
         heapSampler.install()
         YouTube.limitResponsesInFlight(InnerTubeBodyGate.permitsFor(deviceTier.isSmallHeap))
 

@@ -89,6 +89,7 @@ class YouTubeAccountDataSource(
                             val item = items.optJSONObject(index) ?: continue
                             val snippet = item.optJSONObject("snippet") ?: continue
                             val resource = snippet.optJSONObject("resourceId") ?: JSONObject()
+                            val channelId = resource.optString("channelId").takeIf(String::isNotBlank) ?: continue
                             val thumbnails = snippet.optJSONObject("thumbnails") ?: JSONObject()
                             val image =
                                 listOf("high", "medium", "default")
@@ -97,8 +98,8 @@ class YouTubeAccountDataSource(
                                     }
                             add(
                                 YouTubeAccountSubscription(
-                                    channelId = resource.optString("channelId"),
-                                    title = snippet.optString("title"),
+                                    channelId = channelId,
+                                    title = snippet.optString("title").ifBlank { channelId },
                                     description = snippet.optString("description"),
                                     thumbnailUrl = image,
                                     subscriptionId = item.optString("id"),

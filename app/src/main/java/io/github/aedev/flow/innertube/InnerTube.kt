@@ -304,13 +304,23 @@ class InnerTube {
                         append("Referer", YouTubeClient.REFERER_YOUTUBE)
                     }
                     requestVisitorData?.let { append("X-Goog-Visitor-Id", it) }
+                    if (!anonymous && useLoginForBrowse) {
+                        oauthAccessToken?.takeIf(String::isNotBlank)?.let {
+                            append(HttpHeaders.Authorization, "Bearer $it")
+                        }
+                    }
                 }
                 contentType(io.ktor.http.ContentType.Application.Json)
                 userAgent(client.userAgent)
                 parameter("prettyPrint", false)
                 setBody(
                     SearchBody(
-                        context = client.toContext(locale, requestVisitorData, null),
+                        context =
+                            client.toContext(
+                                locale,
+                                requestVisitorData,
+                                if (!anonymous && useLoginForBrowse) dataSyncId else null,
+                            ),
                         query = query,
                         params = params,
                         continuation = continuation,
@@ -353,6 +363,11 @@ class InnerTube {
                     append("X-Origin", YouTubeClient.ORIGIN_YOUTUBE)
                     append("Referer", YouTubeClient.REFERER_YOUTUBE)
                     requestVisitorData?.let { append("X-Goog-Visitor-Id", it) }
+                    if (useLoginForBrowse) {
+                        oauthAccessToken?.takeIf(String::isNotBlank)?.let {
+                            append(HttpHeaders.Authorization, "Bearer $it")
+                        }
+                    }
                 }
                 contentType(ContentType.Application.Json)
                 userAgent(client.userAgent)
@@ -400,7 +415,7 @@ class InnerTube {
         continuation: String? = null,
     ) = webBrowse(client) { requestVisitorData ->
         BrowseBody(
-            context = client.toContext(locale, requestVisitorData, null),
+            context = client.toContext(locale, requestVisitorData, if (useLoginForBrowse) dataSyncId else null),
             browseId = if (continuation == null) channelId else null,
             params = if (continuation == null) params else null,
             continuation = continuation,
@@ -412,7 +427,10 @@ class InnerTube {
         client: YouTubeClient,
         url: String,
     ) = mainSitePost(client, "navigation/resolve_url") { requestVisitorData ->
-        ResolveUrlBody(context = client.toContext(locale, requestVisitorData, null), url = url)
+        ResolveUrlBody(
+            context = client.toContext(locale, requestVisitorData, if (useLoginForBrowse) dataSyncId else null),
+            url = url,
+        )
     }
 
     /** [resolveUrl] asked of YouTube Music, which alone follows a song re-released under a new id (#2306). */
@@ -716,6 +734,11 @@ class InnerTube {
             append("X-Origin", "https://www.youtube.com")
             append("Referer", "https://www.youtube.com/")
             visitor?.let { append("X-Goog-Visitor-Id", it) }
+            if (useLoginForBrowse) {
+                oauthAccessToken?.takeIf(String::isNotBlank)?.let {
+                    append(HttpHeaders.Authorization, "Bearer $it")
+                }
+            }
         }
         contentType(ContentType.Application.Json)
         userAgent(client.userAgent)

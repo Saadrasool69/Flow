@@ -53,7 +53,6 @@ import io.github.aedev.flow.ui.startup.SplashController
 import io.github.aedev.flow.ui.startup.ThemeSettings
 import io.github.aedev.flow.ui.startup.themeSettings
 import io.github.aedev.flow.utils.AppLanguageManager
-import io.github.aedev.flow.utils.FlowCrashHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -363,68 +362,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        FlowCrashHandler.recordPhase("activity", "onResume pip=$isInPictureInPictureMode")
-        videoLifecycleLog("onResume")
-        // GlobalPlayerState outlives this Activity, so an instance destroyed straight out of PiP
-        // without an onPictureInPictureModeChanged(false) would leave the flag latched true for
-        // the rest of the process. Re-reading the real value here is the only reset path.
-        GlobalPlayerState.setPipMode(isInPictureInPictureMode)
-        pendingAutoPip = false
-        pipDismissCheckJob?.cancel()
-        PictureInPictureHelper.dismissPopup(this)
-    }
-
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        hardwareKeyboard.onKeyEvent(event)
-        return super.dispatchKeyEvent(event)
-    }
-
-    override fun onKeyDown(
-        keyCode: Int,
-        event: KeyEvent,
-    ): Boolean {
-        if (
-            (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) &&
-            io.github.aedev.flow.player.PlayerHardwareController.fullscreenVideoActive.value &&
-            io.github.aedev.flow.player.PlayerHardwareController
-                .adjustVolume(this, raise = keyCode == KeyEvent.KEYCODE_VOLUME_UP)
-        ) {
-            return true
-        }
-        return hardwareKeyboard.onUnhandledKeyDown(event, window::superDispatchKeyEvent) || super.onKeyDown(keyCode, event)
-    }
-
-    override fun onProvideKeyboardShortcuts(
-        data: MutableList<KeyboardShortcutGroup>,
-        menu: Menu?,
-        deviceId: Int,
-    ) {
-        super.onProvideKeyboardShortcuts(data, menu, deviceId)
-        data += PlayerKeyboardShortcutHelp.group(this)
-    }
-
-    override fun onKeyUp(
-        keyCode: Int,
-        event: KeyEvent,
-    ): Boolean {
-        if (
-            (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) &&
-            io.github.aedev.flow.player.PlayerHardwareController.fullscreenVideoActive.value
-        ) {
-            return true
-        }
-        return super.onKeyUp(keyCode, event)
-    }
-
-    override fun onStop() {
-        DiscordPresenceRuntime.setAppForeground(false)
-        super.onStop()
-        FlowCrashHandler.recordPhase(
-            "activity",
-            "onStop pip=$isInPictureInPictureMode " +
-                "backgroundPlay=${lifecyclePlaybackPreferences.settings.backgroundPlayEnabled} " +
-                "shortsBackground=${lifecyclePlaybackPreferences.settings.shortsBackgroundPlay}",
-        )
         videoLifecycleLog("onStop")
         if (!isInPictureInPictureMode && !PictureInPictureHelper.isPopupActive) {
             if (cachedAppUiRoot == AppUiRoot.MOBILE) {
@@ -457,11 +394,6 @@ class MainActivity : ComponentActivity() {
         if (cachedAppUiRoot == AppUiRoot.TV) return
         val explicitBackgroundPlaybackActive =
             GlobalPlayerState.isExplicitBackgroundPlaybackActive.value
-        FlowCrashHandler.recordPhase(
-            "activity",
-            "onUserLeaveHint autoPip=${lifecyclePlaybackPreferences.settings.autoPipEnabled} " +
-                "explicitBackground=$explicitBackgroundPlaybackActive",
-        )
         videoLifecycleLog("onUserLeaveHint")
         // Only enter PiP mode if video is playing and has progressed
         // We use the EnhancedPlayerManager directly to get the immediate state
@@ -552,47 +484,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handOffVideoPlaybackToBackground() {
-        FlowCrashHandler.recordPhase("background-handoff", "handOffVideoPlaybackToBackground")
-        videoLifecycleLog("handOffVideoPlaybackToBackground")
-        val playerManager =
-            io.github.aedev.flow.player.EnhancedPlayerManager
-                .getInstance()
-        val playerState = playerManager.playerState.value
-        if (
-            playerState.currentVideoId != null &&
-            (playerState.playWhenReady || playerState.isPlaying || playerState.isBuffering)
-        ) {
-            val video = GlobalPlayerState.currentVideo.value
-            playerManager.startBackgroundService(
-                videoId = video?.id ?: playerState.currentVideoId,
-                title = video?.title?.ifEmpty { "Playing..." } ?: "Playing...",
-                channel = video?.channelName ?: "",
-                thumbnail = video?.thumbnailUrl ?: "",
-            )
             playerManager.continueVideoPlaybackInBackground()
         }
     }
 
     private fun handleBackgroundPlaybackOnStop() {
-        FlowCrashHandler.recordPhase("background-handoff", "handleBackgroundPlaybackOnStop")
-        videoLifecycleLog("handleBackgroundPlaybackOnStop")
-        val playerManager =
-            io.github.aedev.flow.player.EnhancedPlayerManager
-                .getInstance()
-        val playerState = playerManager.playerState.value
-        val hasActiveVideo =
-            playerState.currentVideoId != null &&
-                (playerState.playWhenReady || playerState.isPlaying || playerState.isBuffering)
-
-        if (!hasActiveVideo) return
-
-        val shouldKeepBackgroundPlayback =
-            BackgroundPlaybackPolicy.shouldKeepPlaybackInBackground(
-                backgroundPlaybackPreferenceEnabled = lifecyclePlaybackPreferences.settings.backgroundPlayEnabled,
-                explicitBackgroundPlaybackActive = GlobalPlayerState.isExplicitBackgroundPlaybackActive.value,
-                hasActiveVideo = hasActiveVideo,
-            )
-
         if (shouldKeepBackgroundPlayback) {
             videoLifecycleLog("handleBackgroundPlaybackOnStop handoff")
             handOffVideoPlaybackToBackground()
