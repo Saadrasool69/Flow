@@ -26,7 +26,7 @@ For GitHub Actions, add repository Actions secrets with these exact names:
 - `YOUTUBE_TV_CLIENT_ID`
 - `YOUTUBE_TV_CLIENT_SECRET`
 
-The workflow passes them into GitHub debug/nightly and release APK builds. Never commit OAuth credentials to source files. A TV/device OAuth client is a public-client credential: the app must contain the client information to complete the device flow, so its client secret must not be treated as a server-side secret.
+The workflow passes them into GitHub debug/nightly and release APK builds. Never commit OAuth credentials to source files. A TV/device OAuth client is a public-client credential: the app must contain the client information to complete the device flow, so its client secret must not be treated as a server-side secret. The encrypted refresh token is stored in profile-specific SharedPreferences and protected by a profile-specific Android Keystore key; switching Flow profiles restores only that profile's Google session. The credential is excluded from Android backup.
 
 ## Runtime behavior
 

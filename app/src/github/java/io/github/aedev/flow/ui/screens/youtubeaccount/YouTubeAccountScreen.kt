@@ -52,7 +52,6 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
     var identity by remember { mutableStateOf<YouTubeGoogleIdentity?>(null) }
     var channel by remember { mutableStateOf<YouTubeAccountChannel?>(null) }
     var subscriptions by remember { mutableStateOf<List<YouTubeAccountSubscription>>(emptyList()) }
-    var nextPageToken by remember { mutableStateOf<String?>(null) }
     var accessToken by remember { mutableStateOf("") }
     var deviceCode by remember { mutableStateOf<YouTubeDeviceAuthorization.DeviceCode?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -64,11 +63,11 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
         identity = null
         channel = null
         subscriptions = emptyList()
-        nextPageToken = null
         accessToken = ""
     }
 
     fun loadAccountData(token: String) {
+        if (accessToken != token) clearAccountData()
         accessToken = token
         // Use the OAuth bearer on login-enabled InnerTube requests, as NewTube/SmartTube do.
         // Keep it separate from browser cookies and Flow's existing cookie-auth path.
@@ -87,13 +86,13 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                     all += page.items
                     pageToken = page.nextPageToken
                 } while (pageToken != null)
-                subscriptions = all
-                nextPageToken = null
+                val importedSubscriptions = all.distinctBy { it.channelId }
+                subscriptions = importedSubscriptions
 
                 // Import into Flow's existing subscription store so Home and Subscriptions keep
                 // their native feed, channel filters, playback and caching behavior.
                 SubscriptionRepository.getInstance(context).subscribeAll(
-                    all.map { item ->
+                    importedSubscriptions.map { item ->
                         ChannelSubscription(
                             channelId = item.channelId,
                             channelName = item.title,
@@ -167,22 +166,6 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                 throw cancelled
             } catch (failure: Exception) {
                 error = failure.message ?: "Unable to unsubscribe from this channel"
-            } finally {
-                loading = false
-            }
-        }
-    }
-
-    fun loadMoreSubscriptions() {
-        val token = nextPageToken ?: return
-        scope.launch {
-            loading = true
-            try {
-                val page = api.getMySubscriptions(accessToken, token)
-                subscriptions = subscriptions + page.items
-                nextPageToken = page.nextPageToken
-            } catch (failure: Exception) {
-                error = failure.message ?: "Unable to load more subscriptions"
             } finally {
                 loading = false
             }
@@ -296,11 +279,6 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                                 enabled = !loading && subscription.subscriptionId.isNotBlank(),
                             ) { Text("Unsubscribe") }
                         }
-                    }
-                }
-                if (nextPageToken != null) {
-                    item {
-                        OutlinedButton(onClick = ::loadMoreSubscriptions, enabled = !loading) { Text("Load more subscriptions") }
                     }
                 }
             }
