@@ -6,7 +6,6 @@ import io.github.aedev.flow.ui.screens.settings.about.sortedChangelogs
 import io.github.aedev.flow.ui.screens.settings.diagnostics.LOG_CHUNK_LINES
 import io.github.aedev.flow.ui.screens.settings.diagnostics.LogLevel
 import io.github.aedev.flow.ui.screens.settings.diagnostics.LogState
-import io.github.aedev.flow.ui.screens.settings.diagnostics.crashLevel
 import io.github.aedev.flow.ui.screens.settings.diagnostics.logcatLevel
 import io.github.aedev.flow.ui.screens.settings.diagnostics.parseLog
 import org.junit.Assert.assertEquals
@@ -26,17 +25,10 @@ class DiagnosticsAndAboutTest {
     }
 
     @Test
-    fun `crash reports mark rules and exceptions`() {
-        assertEquals(LogLevel.HEADING, crashLevel("====="))
-        assertEquals(LogLevel.ERROR, crashLevel("java.lang.IllegalStateException: boom"))
-        assertEquals(LogLevel.INFO, crashLevel("    at io.github.aedev.flow.Main.run(Main.kt:1)"))
-    }
-
-    @Test
     fun `blank logs are empty and long ones are chunked`() {
         assertEquals(LogState.Empty, parseLog(null, ::logcatLevel))
         assertEquals(LogState.Empty, parseLog("\n  \n", ::logcatLevel))
-        val state = parseLog((1..LOG_CHUNK_LINES + 1).joinToString("\n") { "line $it" } + "\n", ::crashLevel)
+        val state = parseLog((1..LOG_CHUNK_LINES + 1).joinToString("\n") { "line $it" } + "\n", ::logcatLevel)
         assertTrue(state is LogState.Lines)
         val chunks = (state as LogState.Lines).chunks
         assertEquals(listOf(LOG_CHUNK_LINES, 1), chunks.map { it.size })

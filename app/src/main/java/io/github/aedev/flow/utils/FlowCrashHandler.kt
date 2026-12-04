@@ -16,7 +16,7 @@ object FlowCrashHandler {
      */
     var holdingsReader: (() -> String)?
         get() = null
-        set(value) = Unit
+        set(value) {}
 
     /** Custom crash collection is intentionally not installed. */
     fun install(context: Context) = Unit
