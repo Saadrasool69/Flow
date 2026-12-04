@@ -6,9 +6,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import io.github.aedev.flow.BuildConfig
 import io.github.aedev.flow.network.AppProxyManager
-import io.github.aedev.flow.network.ImageRequestLog
 import io.github.aedev.flow.network.SharedConnectionPool
 import okhttp3.Cache
 import okhttp3.Dispatcher
@@ -103,7 +101,7 @@ object NetworkModule {
                     maxRequests = IMAGE_MAX_REQUESTS
                     maxRequestsPerHost = IMAGE_MAX_REQUESTS_PER_HOST
                 },
-            ).apply { if (BuildConfig.DEBUG) addInterceptor(ImageRequestLog) }
+            )
             .build()
 
     /**

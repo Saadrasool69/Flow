@@ -15,7 +15,6 @@ import io.github.aedev.flow.innertube.models.response.NextResponse
 import io.github.aedev.flow.innertube.models.response.PlayerResponse
 import io.github.aedev.flow.innertube.utils.parseCookieString
 import io.github.aedev.flow.innertube.utils.sha1
-import io.github.aedev.flow.network.FlowRequestLog
 import io.github.aedev.flow.network.SharedConnectionPool
 import io.ktor.client.*
 import io.ktor.client.call.body
@@ -157,7 +156,6 @@ class InnerTube {
             // PERFORMANCE OPTIMIZED: Enhanced network configuration
             engine {
                 config {
-                    FlowRequestLog.install(this)
                     connectionPool(SharedConnectionPool.pool)
 
                     // Faster timeout configurations - fail fast, retry smart
