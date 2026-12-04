@@ -203,7 +203,9 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
         FlowTopBar(title = "YouTube account", onBack = onBackClick)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+            contentPadding =
+                androidx.compose.foundation.layout
+                    .PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
@@ -245,7 +247,10 @@ fun YouTubeAccountScreen(onBackClick: () -> Unit) {
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                             ) { Text("Open Google authorization page") }
-                            Text("Waiting for approval… Keep Flow open after approving the code.", style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                "Waiting for approval… Keep Flow open after approving the code.",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                         }
                     }
                 }

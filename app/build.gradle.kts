@@ -69,8 +69,16 @@ android {
         buildConfigField("String", "LASTFM_API_KEY", "\"${secretValue("lastfmApiKey", "lastfm.apiKey", "LASTFM_API_KEY")}\"")
         buildConfigField("String", "LASTFM_API_SECRET", "\"${secretValue("lastfmApiSecret", "lastfm.apiSecret", "LASTFM_API_SECRET")}\"")
         // NewTube-style Google TV device OAuth credentials. Keep the client secret in local.properties or CI secrets.
-        buildConfigField("String", "YOUTUBE_TV_CLIENT_ID", "\"${secretValue("youtubeTvClientId", "youtube.tvClientId", "YOUTUBE_TV_CLIENT_ID")}\"")
-        buildConfigField("String", "YOUTUBE_TV_CLIENT_SECRET", "\"${secretValue("youtubeTvClientSecret", "youtube.tvClientSecret", "YOUTUBE_TV_CLIENT_SECRET")}\"")
+        buildConfigField(
+            "String",
+            "YOUTUBE_TV_CLIENT_ID",
+            "\"${secretValue("youtubeTvClientId", "youtube.tvClientId", "YOUTUBE_TV_CLIENT_ID")}\"",
+        )
+        buildConfigField(
+            "String",
+            "YOUTUBE_TV_CLIENT_SECRET",
+            "\"${secretValue("youtubeTvClientSecret", "youtube.tvClientSecret", "YOUTUBE_TV_CLIENT_SECRET")}\"",
+        )
 
         testInstrumentationRunner = "io.github.aedev.flow.HiltTestRunner"
         vectorDrawables {
