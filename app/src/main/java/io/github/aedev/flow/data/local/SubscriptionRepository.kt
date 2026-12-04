@@ -59,7 +59,7 @@ class SubscriptionRepository private constructor(
      */
     suspend fun subscribe(channel: ChannelSubscription) {
         context.subscriptionsDataStore.edit { preferences ->
-            val safeChannel = channel.withPreservedThumbnail(preferences)
+            val safeChannel = channel.withPreservedLocalState(preferences)
 
             // Save channel data
             preferences[channelKey(safeChannel.channelId)] = serializeChannel(safeChannel)
@@ -94,7 +94,7 @@ class SubscriptionRepository private constructor(
             val newIds = mutableListOf<String>()
 
             channels.forEach { channel ->
-                val safeChannel = channel.withPreservedThumbnail(preferences)
+                val safeChannel = channel.withPreservedLocalState(preferences)
                 preferences[channelKey(safeChannel.channelId)] = serializeChannel(safeChannel)
                 preferences.remove(unsubscribedKey(safeChannel.channelId))
                 if (knownIds.add(safeChannel.channelId)) {
@@ -267,17 +267,9 @@ class SubscriptionRepository private constructor(
 
     private fun serializeChannel(channel: ChannelSubscription): String = SubscriptionRecordCodec.encode(channel)
 
-    private fun ChannelSubscription.withPreservedThumbnail(preferences: Preferences): ChannelSubscription {
+    private fun ChannelSubscription.withPreservedLocalState(preferences: Preferences): ChannelSubscription {
         val existing = preferences[channelKey(channelId)]?.let { deserializeChannel(it) }
-        return if (
-            ThumbnailUrlResolver.isUnusableChannelAvatar(channelThumbnail) &&
-            existing?.channelThumbnail?.isNotBlank() == true &&
-            !ThumbnailUrlResolver.isUnusableChannelAvatar(existing.channelThumbnail)
-        ) {
-            copy(channelThumbnail = existing.channelThumbnail)
-        } else {
-            this
-        }
+        return preserveExistingLocalState(existing)
     }
 
     private fun deserializeChannel(data: String): ChannelSubscription? = SubscriptionRecordCodec.decode(data)
@@ -374,3 +366,33 @@ data class ChannelSubscription(
 
 internal fun notifyingIds(subscriptions: List<ChannelSubscription>): Set<String> =
     subscriptions.filter { it.isNotificationEnabled }.mapTo(HashSet()) { it.channelId }
+
+/**
+ * Refresh channel metadata without resetting state owned by the local Flow profile.
+ *
+ * Google subscription imports must not reset notification preferences, feed cursors, or
+ * subscription age for channels the user already follows locally.
+ */
+internal fun ChannelSubscription.preserveExistingLocalState(existing: ChannelSubscription?): ChannelSubscription {
+    if (existing == null) return this
+    val thumbnail =
+        if (
+            ThumbnailUrlResolver.isUnusableChannelAvatar(channelThumbnail) &&
+            existing.channelThumbnail.isNotBlank() &&
+            !ThumbnailUrlResolver.isUnusableChannelAvatar(existing.channelThumbnail)
+        ) {
+            existing.channelThumbnail
+        } else {
+            channelThumbnail
+        }
+    return copy(
+        channelName = channelName.ifBlank { existing.channelName },
+        channelThumbnail = thumbnail,
+        subscribedAt = existing.subscribedAt,
+        lastVideoId = existing.lastVideoId,
+        lastCheckTime = existing.lastCheckTime,
+        isNotificationEnabled = existing.isNotificationEnabled,
+        isMusic = existing.isMusic,
+        lastFeedFetchAt = existing.lastFeedFetchAt,
+    )
+}

@@ -175,8 +175,12 @@ class WatchRelatedResultsTest {
         private fun part(
             text: String,
             browseId: String? = null,
-        ) = """{"text":{"content":"$text"""" +
-            browseId?.let { ""","commandRuns":[{"onTap":{"innertubeCommand":{"browseEndpoint":{"browseId":"$it"}}}}]""" }.orEmpty() + "}}"
+        ) =
+            "{\"text\":{\"content\":\"$text\"" +
+                (browseId?.let {
+                    ",\"commandRuns\":[{\"onTap\":{\"innertubeCommand\":{\"browseEndpoint\":{\"browseId\":\"$it\"}}}}]"
+                } ?: "") +
+                "}}"
 
         private fun row(vararg parts: String) = """{"metadataParts":[${parts.joinToString(",")}]}"""
 

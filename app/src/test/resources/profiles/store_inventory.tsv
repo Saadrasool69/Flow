@@ -36,7 +36,7 @@ shared_prefs	youtube_identity	main:utils/potoken/VisitorIdentityStore.kt	PROFILE
 shared_prefs	flow_prefs	main:utils/potoken/VisitorIdentityStore.kt	DEVICE	-	Only deletes the legacy visitor keys.
 shared_prefs	flow_prefs	main:utils/cipher/PipePipeNsigDecoder.kt	DEVICE	-	Player-JS id cache with a 24 h lifetime.
 shared_prefs	flow_language_prefs	main:utils/AppLanguageManager.kt	DEVICE	-	App language.
-shared_prefs	flow_crash_prefs	main:utils/FlowCrashHandler.kt	DEVICE	-	Crash reports.
+shared_prefs	flow_crash_prefs	main:FlowApplication.kt	DEVICE	-	Legacy crash preferences cleared at startup; never backed up.
 shared_prefs	music_home_cache_prefs	main:data/recommendation/MusicRecommendationAlgorithm.kt	CACHE	-	Freshness of the music home rows, which sit in each profile's database; suffixed per profile.
 shared_prefs	flow_file_tombstones	main:data/video/VideoDownloadManager.kt	DEVICE	-	Deleted download paths.
 room_database	flow_database	main:data/local/AppDatabase.kt	PROFILE	library	Default's database; also the device database for the download tables. Other profiles open their own file of the same class.
@@ -80,7 +80,7 @@ room_dao	SyncLogDao	main:data/local/AppDatabase.kt	DEFAULT_ONLY	-	Provided from 
 room_dao	SyncPeerDao	main:data/local/AppDatabase.kt	DEFAULT_ONLY	-	Provided from @ProfileDb while Default is active.
 room_dao	MusicGraphDao	main:data/local/AppDatabase.kt	CACHE	-	Provided from @ProfileDb; its caches live in each profile database.
 files_dir	downloads/	main:ui/screens/settings/downloads/DownloadSettingsViewModel.kt	DEVICE	-	Shows the internal download folder.
-files_dir	flow_crashes.log	main:utils/FlowCrashHandler.kt	DEVICE	-	Crash log.
+files_dir	flow_crashes.log	main:FlowApplication.kt	DEVICE	-	Legacy crash logs cleared at startup; never backed up.
 files_dir	cipher_cache/	main:utils/cipher/PlayerJsFetcher.kt	DEVICE	-	Player JS.
 files_dir	lyrics/	main:data/lyrics/LyricsCacheManager.kt	DEVICE	-	Lyrics are content, not personal.
 files_dir	offline_subtitles/	main:data/video/OfflineSubtitleStore.kt	DEVICE	-	Subtitles of downloads.
@@ -162,3 +162,5 @@ no_backup_dir	profiles/<id>/pending_restore.zip	main:data/profile/ProfileSlices.
 cache_dir	held_link/	main:data/profile/SwitchIntentQueue.kt	CACHE	-	A playlist file shared during a switch, kept for the next profile to open; replaced by the next one.
 files_dir	profile_avatars/	main:data/profile/ProfileAvatarPhotos.kt	DEVICE	-	Avatar photos of every profile, named by profile id, beside the registry that lists them; backed up with it and deleted with the profile.
 cache_dir	master_live_slice.zip	main:data/profile/ProfileSlices.kt	CACHE	-	The running profile exported while a master backup is put together; deleted once the backup is written.
+shared_prefs	youtube_device_oauth	main:data/youtubeaccount/YouTubeDeviceAuthorization.kt	PROFILE	private	Encrypted Google OAuth refresh token; isolated to the active Flow profile and never backed up.
+files_dir	*	main:FlowApplication.kt	DEVICE	-	Legacy crash files are cleared from the app files directory at startup.

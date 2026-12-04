@@ -11,14 +11,12 @@ import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.allowRgb565
 import coil3.request.crossfade
-import coil3.util.DebugLogger
 import coil3.video.VideoFrameDecoder
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import io.github.aedev.flow.BuildConfig
 import io.github.aedev.flow.data.images.DrawnSizeImageInterceptor
 import io.github.aedev.flow.data.localmedia.MediaRetrieverDecoderFactory
 import io.github.aedev.flow.data.localmedia.MediaStoreThumbnailFetcher
@@ -79,6 +77,5 @@ object AppModule {
             }.crossfade(true)
             // Low-RAM phones decode opaque images at half the memory, as YouTube does on them.
             .allowRgb565(context.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true)
-            .apply { if (BuildConfig.DEBUG) logger(DebugLogger()) }
             .build()
 }

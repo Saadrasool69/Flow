@@ -53,7 +53,6 @@ import io.github.aedev.flow.ui.startup.SplashController
 import io.github.aedev.flow.ui.startup.ThemeSettings
 import io.github.aedev.flow.ui.startup.themeSettings
 import io.github.aedev.flow.utils.AppLanguageManager
-import io.github.aedev.flow.utils.FlowCrashHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -363,7 +362,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        FlowCrashHandler.recordPhase("activity", "onResume pip=$isInPictureInPictureMode")
         videoLifecycleLog("onResume")
         // GlobalPlayerState outlives this Activity, so an instance destroyed straight out of PiP
         // without an onPictureInPictureModeChanged(false) would leave the flag latched true for
@@ -419,12 +417,6 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         DiscordPresenceRuntime.setAppForeground(false)
         super.onStop()
-        FlowCrashHandler.recordPhase(
-            "activity",
-            "onStop pip=$isInPictureInPictureMode " +
-                "backgroundPlay=${lifecyclePlaybackPreferences.settings.backgroundPlayEnabled} " +
-                "shortsBackground=${lifecyclePlaybackPreferences.settings.shortsBackgroundPlay}",
-        )
         videoLifecycleLog("onStop")
         if (!isInPictureInPictureMode && !PictureInPictureHelper.isPopupActive) {
             if (cachedAppUiRoot == AppUiRoot.MOBILE) {
@@ -457,11 +449,6 @@ class MainActivity : ComponentActivity() {
         if (cachedAppUiRoot == AppUiRoot.TV) return
         val explicitBackgroundPlaybackActive =
             GlobalPlayerState.isExplicitBackgroundPlaybackActive.value
-        FlowCrashHandler.recordPhase(
-            "activity",
-            "onUserLeaveHint autoPip=${lifecyclePlaybackPreferences.settings.autoPipEnabled} " +
-                "explicitBackground=$explicitBackgroundPlaybackActive",
-        )
         videoLifecycleLog("onUserLeaveHint")
         // Only enter PiP mode if video is playing and has progressed
         // We use the EnhancedPlayerManager directly to get the immediate state
@@ -552,7 +539,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handOffVideoPlaybackToBackground() {
-        FlowCrashHandler.recordPhase("background-handoff", "handOffVideoPlaybackToBackground")
         videoLifecycleLog("handOffVideoPlaybackToBackground")
         val playerManager =
             io.github.aedev.flow.player.EnhancedPlayerManager
@@ -574,7 +560,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleBackgroundPlaybackOnStop() {
-        FlowCrashHandler.recordPhase("background-handoff", "handleBackgroundPlaybackOnStop")
         videoLifecycleLog("handleBackgroundPlaybackOnStop")
         val playerManager =
             io.github.aedev.flow.player.EnhancedPlayerManager

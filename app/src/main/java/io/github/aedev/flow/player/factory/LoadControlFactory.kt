@@ -2,7 +2,6 @@ package io.github.aedev.flow.player.factory
 
 import android.app.ActivityManager
 import android.content.Context
-import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -22,18 +21,12 @@ import io.github.aedev.flow.player.config.PlayerConfig
  */
 @UnstableApi
 object LoadControlFactory {
-    private const val TAG = "LoadControlFactory"
     private const val BYTES_PER_MB = 1024L * 1024L
     private const val SKIP_TAIL_START_MS = 250
     private const val SKIP_TAIL_SPARE_MS = 3_000
     private const val MIN_NEXT_VIDEO_PRELOAD_MS = 2_000L
     private const val NEXT_VIDEO_PRELOAD_MARGIN_MS = 500L
     private val StockMaxBufferMs = BufferProfile.entries.maxOf { it.maxBuffer }
-
-    /** The main video player's buffer as last built, for crash breadcrumbs. */
-    @Volatile
-    var videoBufferSummary: String = "unknown"
-        private set
 
     /**
      * Main video player: stored user preferences, re-capped against what this device's heap can
@@ -60,14 +53,6 @@ object LoadControlFactory {
                 maxSafeMinMs = budget.maxSafeMinMs,
                 maxSafeMaxMs = budget.maxSafeMaxMs,
             )
-
-        Log.d(
-            TAG,
-            "Buffer config: min=${buffers.minMs}ms, max=${buffers.maxMs}ms, playback=${buffers.playbackMs}ms, " +
-                "rebuffer=${buffers.rebufferMs}ms, target=${budget.targetBufferBytes / 1024 / 1024}MB, " +
-                "back=${budget.backBufferMs}ms, heap=${memoryClassMb}MB",
-        )
-        videoBufferSummary = "min=${buffers.minMs}ms target=${budget.targetBufferBytes / BYTES_PER_MB}MB"
 
         return build(
             minMs = buffers.minMs,
@@ -197,7 +182,7 @@ object LoadControlFactory {
 
         return DefaultLoadControl
             .Builder()
-            .setAllocator(PlayerBuffers.track(DefaultAllocator(true, PlayerConfig.ALLOCATOR_BUFFER_SIZE)))
+            .setAllocator(DefaultAllocator(true, PlayerConfig.ALLOCATOR_BUFFER_SIZE))
             .setBufferDurationsMs(resolvedMin, resolvedMax, playbackMs, rebufferMs)
             .setBackBuffer(backBufferMs, retainBackBufferFromKeyframe)
             .setPrioritizeTimeOverSizeThresholds(true)

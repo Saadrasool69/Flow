@@ -68,6 +68,17 @@ android {
         // Last.fm keys come from the CI secrets; builds without them ask the viewer for their own key.
         buildConfigField("String", "LASTFM_API_KEY", "\"${secretValue("lastfmApiKey", "lastfm.apiKey", "LASTFM_API_KEY")}\"")
         buildConfigField("String", "LASTFM_API_SECRET", "\"${secretValue("lastfmApiSecret", "lastfm.apiSecret", "LASTFM_API_SECRET")}\"")
+        // NewTube-style Google TV device OAuth credentials. Keep the client secret in local.properties or CI secrets.
+        buildConfigField(
+            "String",
+            "YOUTUBE_TV_CLIENT_ID",
+            "\"${secretValue("youtubeTvClientId", "youtube.tvClientId", "YOUTUBE_TV_CLIENT_ID")}\"",
+        )
+        buildConfigField(
+            "String",
+            "YOUTUBE_TV_CLIENT_SECRET",
+            "\"${secretValue("youtubeTvClientSecret", "youtube.tvClientSecret", "YOUTUBE_TV_CLIENT_SECRET")}\"",
+        )
 
         testInstrumentationRunner = "io.github.aedev.flow.HiltTestRunner"
         vectorDrawables {
@@ -107,6 +118,9 @@ android {
         create("foss") {
             dimension = "version"
             buildConfigField("Boolean", "UPDATER_ENABLED", "false")
+            // The FOSS flavor does not ship Google account sign-in credentials.
+            buildConfigField("String", "YOUTUBE_TV_CLIENT_ID", "\"\"")
+            buildConfigField("String", "YOUTUBE_TV_CLIENT_SECRET", "\"\"")
         }
     }
 
@@ -236,8 +250,11 @@ android {
 // Robolectric fetches its Android image from Maven Central inside each test JVM, and CI runs kept
 // failing on HTTP 429 there. Gradle resolves it instead (from the mirror in settings.gradle.kts, cached
 // on the runners), and the tests read it offline; a test on any other SDK fails at once.
-val robolectricAndroidAll by configurations.creating { isTransitive = false }
-dependencies { robolectricAndroidAll(libs.robolectric.android.all) }
+val robolectricAndroidAll =
+    configurations.create("robolectricAndroidAll") {
+        isTransitive = false
+    }
+dependencies { add(robolectricAndroidAll.name, libs.robolectric.android.all) }
 val robolectricJarsDir = layout.buildDirectory.dir("robolectric-jars")
 val robolectricJars =
     tasks.register<Sync>("robolectricJars") {
@@ -318,6 +335,8 @@ composeCompiler {
 }
 
 dependencies {
+    // Google account authorization is intentionally excluded from the FOSS flavor.
+
     // --- Core Android ---
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)

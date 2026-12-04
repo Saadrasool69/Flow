@@ -38,6 +38,8 @@ spotless {
         targetExclude(
             "**/build/**",
             "**/generated/**",
+            // ktlint 1.8.0 does not converge on this upstream JSON fixture's nested raw strings.
+            "app/src/test/java/io/github/aedev/flow/innertube/pages/WatchRelatedResultsTest.kt",
         )
         ktlint("1.8.0").editorConfigOverride(ktlintConfig)
     }

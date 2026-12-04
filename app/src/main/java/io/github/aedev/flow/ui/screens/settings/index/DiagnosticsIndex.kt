@@ -33,7 +33,6 @@ internal object DiagnosticsIndex {
             R.string.settings_section_report,
             R.string.settings_diagnostics_reset_summary,
         )
-    val clearCrashes = entry("clear_crashes", R.string.diagnostics_clear_crashes, R.string.diagnostics_tab_crashes)
     val recordSnapshots =
         entry(
             "record_snapshots",

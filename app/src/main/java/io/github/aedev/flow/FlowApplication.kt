@@ -25,6 +25,7 @@ import io.github.aedev.flow.data.recommendation.FlowNeuroEngine
 import io.github.aedev.flow.data.repository.YouTubePlaylistRepository
 import io.github.aedev.flow.data.repository.YouTubeRepository
 import io.github.aedev.flow.data.video.downloader.collection.PlaylistDownloadFollower
+import io.github.aedev.flow.data.youtubeaccount.YouTubeDeviceAuthorization
 import io.github.aedev.flow.discord.DiscordPresenceRuntime
 import io.github.aedev.flow.innertube.InnerTubeBodyGate
 import io.github.aedev.flow.innertube.YouTube
@@ -36,7 +37,6 @@ import io.github.aedev.flow.notification.BreakReminderTimer
 import io.github.aedev.flow.notification.DailyLimitGuard
 import io.github.aedev.flow.notification.NotificationHelper
 import io.github.aedev.flow.platform.memory.DeviceTier
-import io.github.aedev.flow.platform.memory.HeapSampler
 import io.github.aedev.flow.player.GlobalPlayerState
 import io.github.aedev.flow.player.PlaybackShutdown
 import io.github.aedev.flow.player.SleepTimerManager
@@ -47,19 +47,19 @@ import io.github.aedev.flow.sync2.service.LinkedProfiles
 import io.github.aedev.flow.sync2.service.LinkedSync
 import io.github.aedev.flow.sync2.service.syncAtStart
 import io.github.aedev.flow.ui.screens.home.HomeFeedLanguageReset
-import io.github.aedev.flow.utils.ActivityCreationBreadcrumbs
 import io.github.aedev.flow.utils.AppLanguageManager
-import io.github.aedev.flow.utils.FlowCrashHandler
 import io.github.aedev.flow.utils.NetworkState
 import io.github.aedev.flow.utils.PerformanceDispatcher
 import io.github.aedev.flow.utils.cipher.PipePipeNsigDecoder
 import io.github.aedev.flow.utils.contentYouTubeLocale
 import io.github.aedev.flow.utils.potoken.VisitorIdentityStore
 import io.github.aedev.flow.utils.potoken.WebPoTokenSession
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -130,9 +130,6 @@ class FlowApplication :
     lateinit var playlistDownloadFollower: PlaylistDownloadFollower
 
     @Inject
-    lateinit var heapSampler: HeapSampler
-
-    @Inject
     lateinit var deviceTier: DeviceTier
 
     @Inject
@@ -173,11 +170,47 @@ class FlowApplication :
 
         val playerPreferences = PlayerPreferences(this)
 
-        // Install crash handler for real-time monitoring
-        FlowCrashHandler.install(this)
-        registerActivityLifecycleCallbacks(ActivityCreationBreadcrumbs())
-        heapSampler.install()
+        // Custom persistent crash-report collection is disabled. Android retains its
+        // normal system crash reporting; Flow no longer stores private crash histories.
+        getSharedPreferences("flow_crash_prefs", Context.MODE_PRIVATE).edit().clear().apply()
+        filesDir.resolve("flow_crashes.log").delete()
+        filesDir.resolve("flow_crashes.log.old").delete()
         YouTube.limitResponsesInFlight(InnerTubeBodyGate.permitsFor(deviceTier.isSmallHeap))
+
+        // Restore the NewTube-style Google account session before the first signed-in feed request.
+        // Refresh the short-lived bearer periodically; the refresh token remains encrypted at rest.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            val deviceAuthorization = YouTubeDeviceAuthorization(this@FlowApplication)
+            if (!deviceAuthorization.isConfigured()) return@launch
+
+            var nextRefreshDelayMs = 0L
+            while (true) {
+                if (nextRefreshDelayMs > 0L) delay(nextRefreshDelayMs)
+                try {
+                    val refreshed = deviceAuthorization.refreshAccessToken()
+                    if (refreshed == null) {
+                        YouTube.oauthAccessToken = null
+                        YouTube.useLoginForBrowse = false
+                        nextRefreshDelayMs = 5L * 60L * 1000L
+                        continue
+                    }
+                    YouTube.oauthAccessToken = refreshed.accessToken
+                    YouTube.useLoginForBrowse = true
+                    if (!deviceAuthorization.hasStoredRefreshToken()) {
+                        YouTube.oauthAccessToken = null
+                        YouTube.useLoginForBrowse = false
+                        nextRefreshDelayMs = 5L * 60L * 1000L
+                        continue
+                    }
+                    nextRefreshDelayMs = 45L * 60L * 1000L
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    Log.w(TAG, "YouTube account session refresh failed; retrying: ${failure.message}")
+                    nextRefreshDelayMs = 5L * 60L * 1000L
+                }
+            }
+        }
 
         try {
             io.github.aedev.flow.utils.cipher.CipherDeobfuscator
@@ -315,13 +348,11 @@ class FlowApplication :
 
     override fun onLowMemory() {
         super.onLowMemory()
-        FlowCrashHandler.recordPhase("memory", "FlowApplication.onLowMemory")
         releaseVolatileMemory()
     }
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        FlowCrashHandler.recordPhase("memory", "FlowApplication.onTrimMemory level=$level")
         if (AppMemoryTrim.releasesRefetchableCaches(level)) {
             releaseRefetchableCaches()
         }

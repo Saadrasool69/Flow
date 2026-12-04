@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Settings
@@ -83,6 +84,7 @@ fun ProfileTopBarAction(
     onOpenSettings: () -> Unit,
     onOpenSettingsPage: (SettingsTarget) -> Unit,
     viewModel: ProfileSwitchViewModel,
+    onOpenYouTubeAccount: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -105,6 +107,7 @@ fun ProfileTopBarAction(
             onSwitch = viewModel::switchTo,
             onAdd = { onOpenSettingsPage(SettingsTarget(SettingsDestination.PROFILE_EDIT)) },
             onManage = { onOpenSettingsPage(SettingsTarget(SettingsDestination.PROFILES)) },
+            onOpenYouTubeAccount = onOpenYouTubeAccount,
             onDismiss = { open = false },
             onOpenSettings = onOpenSettings.takeIf { withSettings },
         )
@@ -120,6 +123,7 @@ internal fun ProfileSwitchSheet(
     onManage: () -> Unit,
     onDismiss: () -> Unit,
     onOpenSettings: (() -> Unit)? = null,
+    onOpenYouTubeAccount: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val atLimit = profiles.size >= ProfileRegistry.MAX_PROFILES
@@ -149,6 +153,18 @@ internal fun ProfileSwitchSheet(
                             enabled = !atLimit,
                             showChevron = false,
                             leadingIcon = Icons.Outlined.PersonAdd,
+                            shape = shape,
+                        )
+                    },
+                    QuickActionRow("profiles.youtube_account") { shape ->
+                        FlowNavRow(
+                            title = "YouTube account",
+                            supportingText = "Connect Google to import your YouTube subscriptions",
+                            onClick = {
+                                sheet.close()
+                                onOpenYouTubeAccount()
+                            },
+                            leadingIcon = Icons.Outlined.AccountCircle,
                             shape = shape,
                         )
                     },

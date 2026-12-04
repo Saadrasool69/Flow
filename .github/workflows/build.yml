@@ -13,7 +13,7 @@ on:
 # artifacts and must never be cancelled by a subsequent push.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+  cancel-in-progress: ${{ github.event_name != 'pull_request' && !startsWith(github.ref, 'refs/tags/v') }}
 
 permissions:
   contents: read
@@ -97,7 +97,13 @@ jobs:
           distribution: 'temurin'
 
       - name: Use CI Gradle properties
-        run: mkdir -p ~/.gradle && cp .github/ci-gradle.properties ~/.gradle/gradle.properties
+        run: |
+          mkdir -p ~/.gradle
+          cp .github/ci-gradle.properties ~/.gradle/gradle.properties
+          # Test compilation is Kotlin-heap bound; reserve 4 GB for the Kotlin
+          # daemon and keep the Gradle process at 2 GB on this dedicated runner.
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8/' ~/.gradle/gradle.properties
+          sed -i 's/^kotlin.daemon.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=768m/' ~/.gradle/gradle.properties
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -140,7 +146,13 @@ jobs:
           distribution: 'temurin'
 
       - name: Use CI Gradle properties
-        run: mkdir -p ~/.gradle && cp .github/ci-gradle.properties ~/.gradle/gradle.properties
+        run: |
+          mkdir -p ~/.gradle
+          cp .github/ci-gradle.properties ~/.gradle/gradle.properties
+          # Lint analysis itself is heap-intensive; give the Gradle process
+          # enough room as well as the Kotlin compiler daemon.
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8/' ~/.gradle/gradle.properties
+          sed -i 's/^kotlin.daemon.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=768m/' ~/.gradle/gradle.properties
 
       # Read-only for the same reason as the checks job. Lint is never the
       # slowest job, so re-downloading its own dependencies costs no wall time.
@@ -248,6 +260,39 @@ jobs:
           NIGHTLY_KEY_PASSWORD: ${{ secrets.NIGHTLY_KEY_PASSWORD }}
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           LASTFM_API_SECRET: ${{ secrets.LASTFM_API_SECRET }}
+          YOUTUBE_TV_CLIENT_ID: ${{ secrets.YOUTUBE_TV_CLIENT_ID }}
+          YOUTUBE_TV_CLIENT_SECRET: ${{ secrets.YOUTUBE_TV_CLIENT_SECRET }}
+
+      # PR release variants are intentionally unsigned when maintainers' release keys are unavailable.
+      # Build separate debug-signed APKs so contributors can install and test the PR on a device.
+      - name: Build installable PR APKs
+        if: ${{ github.event_name == 'pull_request' }}
+        run: >
+          ./gradlew :app:assembleGithubDebug :app:assembleFossDebug
+          --build-cache --stacktrace
+        env:
+          YOUTUBE_TV_CLIENT_ID: ${{ secrets.YOUTUBE_TV_CLIENT_ID }}
+          YOUTUBE_TV_CLIENT_SECRET: ${{ secrets.YOUTUBE_TV_CLIENT_SECRET }}
+
+      - name: Upload installable FOSS debug APK
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: flow-foss-debug-installable-apk
+          path: app/build/outputs/apk/foss/debug/app-foss-universal-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+      - name: Upload installable GitHub debug APK
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: flow-github-debug-installable-apk
+          path: app/build/outputs/apk/github/debug/app-github-universal-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
 
       - name: Build release APKs
         if: ${{ startsWith(github.ref, 'refs/tags/v') }}
@@ -260,6 +305,8 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           LASTFM_API_SECRET: ${{ secrets.LASTFM_API_SECRET }}
+          YOUTUBE_TV_CLIENT_ID: ${{ secrets.YOUTUBE_TV_CLIENT_ID }}
+          YOUTUBE_TV_CLIENT_SECRET: ${{ secrets.YOUTUBE_TV_CLIENT_SECRET }}
 
       # Guards the IzzyOnDroid/F-Droid update path: a wrong or missing key here
       # is unrecoverable for installed users, so fail the build rather than

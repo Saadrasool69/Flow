@@ -68,6 +68,7 @@ class BackupRulesTest {
             "sync_music_brain_crdt",
             "scrobbling",
             "youtube_identity",
+            "youtube_device_oauth",
             "flow_prefs",
             "flow_crash_prefs",
             "flow_storage_prefs",

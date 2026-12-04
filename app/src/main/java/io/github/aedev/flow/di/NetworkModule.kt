@@ -6,9 +6,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import io.github.aedev.flow.BuildConfig
 import io.github.aedev.flow.network.AppProxyManager
-import io.github.aedev.flow.network.ImageRequestLog
 import io.github.aedev.flow.network.SharedConnectionPool
 import okhttp3.Cache
 import okhttp3.Dispatcher
@@ -88,8 +86,7 @@ object NetworkModule {
      * The client Coil fetches images with. Coil keeps its own disk cache, so this one has no HTTP
      * cache, which would store every image a second time. It has its own dispatcher, so a screen of
      * thumbnails is not queued five at a time behind API calls; i.ytimg speaks HTTP/2, which
-     * carries the extra requests on one connection. The connection pool, proxy and request log stay
-     * shared with the main client.
+     * carries the extra requests on one connection. The connection pool and proxy stay shared with the main client.
      */
     @Provides
     @Singleton
@@ -103,7 +100,7 @@ object NetworkModule {
                     maxRequests = IMAGE_MAX_REQUESTS
                     maxRequestsPerHost = IMAGE_MAX_REQUESTS_PER_HOST
                 },
-            ).apply { if (BuildConfig.DEBUG) addInterceptor(ImageRequestLog) }
+            )
             .build()
 
     /**

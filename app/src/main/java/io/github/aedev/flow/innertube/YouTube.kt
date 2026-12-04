@@ -206,6 +206,13 @@ object YouTube {
         set(value) {
             innerTube.cookie = value
         }
+
+    /** OAuth bearer token used by login-enabled InnerTube requests; it is never written to cookie storage. */
+    var oauthAccessToken: String?
+        get() = innerTube.oauthAccessToken
+        set(value) {
+            innerTube.oauthAccessToken = value
+        }
     var proxy: Proxy?
         get() = innerTube.proxy
         set(value) {

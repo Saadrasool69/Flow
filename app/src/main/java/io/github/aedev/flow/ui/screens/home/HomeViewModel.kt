@@ -20,7 +20,6 @@ import io.github.aedev.flow.data.repository.YouTubeRepository
 import io.github.aedev.flow.data.shorts.ShortsFeedRepository
 import io.github.aedev.flow.data.subscriptions.HomeSubscriptionUploads
 import io.github.aedev.flow.platform.memory.DeviceTier
-import io.github.aedev.flow.platform.memory.MemoryGauges
 import io.github.aedev.flow.ui.screens.home.chips.ChipFeedContext
 import io.github.aedev.flow.ui.screens.home.chips.HomeChip
 import io.github.aedev.flow.ui.screens.home.chips.HomeChipFeeds
@@ -61,7 +60,6 @@ class HomeViewModel
         private val chipFeeds: HomeChipFeeds,
         private val snapshotRecorder: HomeSnapshotRecorder,
         private val neighbourChannels: NeighbourChannelsRepository,
-        private val memoryGauges: MemoryGauges,
         deviceTier: DeviceTier,
         savedStateHandle: SavedStateHandle,
         @ApplicationContext private val appContext: Context,
@@ -73,7 +71,6 @@ class HomeViewModel
 
         companion object {
             private const val UI_STATE_SUBSCRIPTION_TIMEOUT_MS = 5_000L
-            private const val HOME_FEED_GAUGE = "home"
         }
 
         private val session =
@@ -182,11 +179,8 @@ class HomeViewModel
 
         fun enrichChipVideo(video: Video) = chipFeeds.enrichVisible(video)
 
-        private val feedSizeGauge = { _uiState.value.videos.size }
-
         init {
             FlowCrashHandler.recordPhase("home", "HomeViewModel init")
-            memoryGauges.register(HOME_FEED_GAUGE, feedSizeGauge)
             viewModelScope.launch(PerformanceDispatcher.networkIO) { enricher.enrichLandedChannels() }
             chipFeeds.attach(
                 scope = viewModelScope,
@@ -469,7 +463,4 @@ class HomeViewModel
             if (neighbourChannelIds.isNotEmpty()) viewModelScope.launch { neighbourChannels.noteShown(neighbourChannelIds) }
         }
 
-        override fun onCleared() {
-            memoryGauges.unregister(HOME_FEED_GAUGE, feedSizeGauge)
-        }
     }
