@@ -145,6 +145,7 @@ class YouTubeDeviceAuthorization(
                 deleteEntry(keyAlias)
             }
         }
+        Unit
     }
 
     private fun saveRefreshToken(token: String) {
@@ -202,9 +203,14 @@ class YouTubeDeviceAuthorization(
         val request = Request.Builder().url(url).post(body).header("Accept", "application/json").build()
         http.newCall(request).execute().use { response ->
             val text = response.body?.string().orEmpty()
-            val json = runCatching { JSONObject(text) }.getOrElse {
-                throw IOException("Google returned an invalid response (${response.code}).")
-            }
+            val json =
+                if (text.isBlank() && response.isSuccessful) {
+                    JSONObject()
+                } else {
+                    runCatching { JSONObject(text) }.getOrElse {
+                        throw IOException("Google returned an invalid response (${response.code}).")
+                    }
+                }
             if (
                 !response.isSuccessful &&
                 json.optString("error").isBlank() &&

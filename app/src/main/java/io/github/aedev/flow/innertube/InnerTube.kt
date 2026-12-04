@@ -105,6 +105,7 @@ class InnerTube {
             httpClient = createClient()
         }
 
+    @Volatile
     var useLoginForBrowse: Boolean = false
 
     internal var webClients = WebClients(fetchServiceWorker = ::getServiceWorker)
